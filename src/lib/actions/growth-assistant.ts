@@ -23,7 +23,10 @@ function extractSearchTerms(question: string): string[] {
   return Array.from(new Set(words)).slice(0, 5);
 }
 
-export async function askGrowthHub(question: string): Promise<{ answer: string; hasResults: boolean }> {
+export async function askGrowthHub(
+  question: string,
+  sessionId?: string
+): Promise<{ answer: string; hasResults: boolean }> {
   const trimmed = question.trim();
   if (trimmed.length === 0) throw new Error("Question cannot be empty");
   if (trimmed.length > 300) throw new Error("Question is too long");
@@ -128,6 +131,10 @@ export async function askGrowthHub(question: string): Promise<{ answer: string; 
     })),
     ideas: rankedIdeas.map((i) => ({ id: i.id, title: i.title, description: i.description })),
     region: profileRegion,
+  }, {
+    distinctId: user?.id,
+    sessionId: sessionId ?? null,
+    spanName: "growth_hub_assistant",
   });
 
   return result;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runOpportunityIngest } from "@/lib/ingest/run";
+import { emitIngestLog, flushPostHogLogs } from "@/instrumentation";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -25,5 +26,14 @@ export async function GET(req: NextRequest) {
   }
 
   const result = await runOpportunityIngest();
+  emitIngestLog("opportunity ingest completed", {
+    event: "opportunity_ingest_completed",
+    trigger: "cron",
+    outcome: result.ok ? "succeeded" : "failed",
+    upserted_count: result.upserted,
+    expired_removed_count: result.expiredRemoved,
+  });
+  await flushPostHogLogs();
+
   return NextResponse.json(result, { status: result.ok ? 200 : 500 });
 }

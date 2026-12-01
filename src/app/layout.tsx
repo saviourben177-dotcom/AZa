@@ -6,6 +6,7 @@ import PushNotificationsMount from "@/components/push-notifications-mount";
 import PushPermissionBanner from "@/components/push-permission-banner";
 import ServiceWorkerRegister from "@/components/sw-register";
 import DailyCheckinMount from "@/components/daily-checkin-mount";
+import PostHogInit from "@/components/posthog-init";
 import { THEME_COOKIE, isValidTheme } from "@/lib/theme/cookie";
 import { Toaster } from "sonner";
 
@@ -57,6 +58,7 @@ export default async function RootLayout({
   return (
     <html lang="en" data-theme={theme} className={`${sora.variable} ${manrope.variable} ${inter.variable}`}>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+        <PostHogInit />
         <ServiceWorkerRegister />
         <PushNotificationsMount />
         <PushPermissionBanner />

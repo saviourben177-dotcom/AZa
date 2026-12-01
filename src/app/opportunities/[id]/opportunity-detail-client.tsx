@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { ArrowLeft, BadgeCheck, Bookmark, ExternalLink, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -86,6 +87,10 @@ export default function OpportunityDetailClient({
     startTransition(async () => {
       try {
         await api.saveOpportunity(o.id, !saved);
+        posthog.capture("opportunity_saved", {
+          action: saved ? "removed" : "saved",
+          category: o.category,
+        });
         setSaved(!saved);
         toast.success(!saved ? "Saved" : "Removed from saved");
       } catch {
@@ -97,6 +102,7 @@ export default function OpportunityDetailClient({
   const handleTailorCv = async () => {
     try {
       const r = await api.tailorCv(o.id);
+      posthog.capture("cv_tailoring_generated", { category: o.category });
       toast.success(r.summary);
     } catch {
       toast.error("Could not generate tailored CV");
@@ -107,6 +113,10 @@ export default function OpportunityDetailClient({
     setStatus(newStatus);
     try {
       await api.setApplicationStatus(o.id, newStatus);
+      posthog.capture("application_status_updated", {
+        application_status: newStatus,
+        category: o.category,
+      });
       toast.success("Status updated");
     } catch {
       toast.error("Could not update status");

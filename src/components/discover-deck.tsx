@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import Image from "next/image";
 import type { Opportunity } from "@/lib/types";
 import { CATEGORY_IMAGE, CATEGORY_EYEBROW } from "@/lib/category-visuals";
@@ -47,6 +48,10 @@ export default function DiscoverDeck({
       if ((action === "saved" || action === "interested") && isAuthed) {
         saveOpportunityFromDiscover(current.id);
       }
+      posthog.capture("opportunity_discovery_actioned", {
+        action,
+        category: current.category,
+      });
       setHistory((h) => [...h, { opportunity: current, action }]);
       setIndex((i) => i + 1);
       setExitAnim(null);

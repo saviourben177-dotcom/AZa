@@ -71,6 +71,10 @@ export async function analyzeOpportunityMatchForId(
     org: opp.org,
     description: opp.description,
     eligibility: opp.eligibility,
+  }, {
+    distinctId: user.id,
+    sessionId: null,
+    spanName: "opportunity_match_analysis",
   });
 
   const { data: saved, error } = await supabase

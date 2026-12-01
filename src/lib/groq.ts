@@ -5,6 +5,8 @@
 // Text model: handles CV prose generation and per-opportunity tailoring.
 // Both are called via Groq's OpenAI-compatible chat completions endpoint.
 
+import { captureAiGeneration, type AiGenerationContext } from "@/lib/posthog-ai";
+
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 // meta-llama/llama-4-scout-17b-16e-instruct was decommissioned 2026-07-17.
 // llama-3.3-70b-versatile was decommissioned 2026-08-16.
@@ -19,13 +21,22 @@ function requireApiKey(): string {
   return key;
 }
 
-async function groqChat(params: {
-  model: string;
-  messages: unknown[];
-  temperature?: number;
-  max_completion_tokens?: number;
-  response_format?: { type: "json_object" };
-}): Promise<string> {
+type GroqChatResponse = {
+  choices?: { message?: { content?: string } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+};
+
+async function groqChat(
+  params: {
+    model: string;
+    messages: unknown[];
+    temperature?: number;
+    max_completion_tokens?: number;
+    response_format?: { type: "json_object" };
+  },
+  observability: AiGenerationContext = {}
+): Promise<string> {
+  const startedAt = Date.now();
   const res = await fetch(GROQ_API_URL, {
     method: "POST",
     headers: {
@@ -46,9 +57,23 @@ async function groqChat(params: {
     throw new Error(`Groq API error (${res.status}): ${body.slice(0, 300)}`);
   }
 
-  const data = await res.json();
-  const content = data?.choices?.[0]?.message?.content;
+  const data = (await res.json()) as GroqChatResponse;
+  const content = data.choices?.[0]?.message?.content;
   if (typeof content !== "string") throw new Error("Groq API returned no content");
+
+  await captureAiGeneration(observability, {
+    model: params.model,
+    provider: "groq",
+    input: params.messages,
+    output: content,
+    inputTokens: data.usage?.prompt_tokens,
+    outputTokens: data.usage?.completion_tokens,
+    latencySeconds: (Date.now() - startedAt) / 1000,
+    temperature: params.temperature ?? 0.4,
+    maxTokens: params.max_completion_tokens ?? 1500,
+    requestUrl: GROQ_API_URL,
+  });
+
   return content;
 }
 
@@ -59,7 +84,8 @@ async function groqChat(params: {
  */
 export async function extractCredentialFromImage(
   imageDataUrl: string,
-  docType: "credential" | "passport"
+  docType: "credential" | "passport",
+  observability: AiGenerationContext = {}
 ): Promise<{
   document_kind: string | null;
   institution: string | null;
@@ -87,7 +113,7 @@ export async function extractCredentialFromImage(
         ],
       },
     ],
-  });
+  }, observability);
 
   try {
     return JSON.parse(content);
@@ -119,7 +145,10 @@ interface CvInputData {
 /**
  * Generates the base CV body (markdown) from structured profile + CV data.
  */
-export async function generateBaseCv(input: CvInputData): Promise<string> {
+export async function generateBaseCv(
+  input: CvInputData,
+  observability: AiGenerationContext = {}
+): Promise<string> {
   const prompt = `You are writing a professional CV/résumé for a job/opportunity-seeking platform user. Use only the information provided below (including their region, if it's natural to mention) — never invent employers, dates, qualifications, or achievements not present in the data. If a section has no data, omit it entirely rather than padding it.
 
 Output clean Markdown with these sections where data exists: a 2-3 sentence professional summary at the top (write or lightly polish from the provided summary), Education, Experience, Certifications, Skills. Use standard CV tone: concise, achievement-oriented, no first-person pronouns in bullet points.
@@ -132,7 +161,7 @@ ${JSON.stringify(input, null, 2)}`;
     temperature: 0.5,
     max_completion_tokens: 1800,
     messages: [{ role: "user", content: prompt }],
-  });
+  }, observability);
 }
 
 /**
@@ -151,7 +180,8 @@ export async function askGrowthAssistant(
     ideas: { id: string; title: string; description: string }[];
     /** User's profile region (Nigerian zone or Global country name), if known. */
     region?: string | null;
-  }
+  },
+  observability: AiGenerationContext = {}
 ): Promise<{ answer: string; hasResults: boolean }> {
   const hasResults =
     context.opportunities.length > 0 || context.resources.length > 0 || context.ideas.length > 0;
@@ -197,7 +227,7 @@ ${contextBlock}`;
     temperature: 0.3,
     max_completion_tokens: 400,
     messages: [{ role: "user", content: prompt }],
-  });
+  }, observability);
 
   return { answer, hasResults: true };
 }
@@ -218,7 +248,8 @@ ${contextBlock}`;
  */
 export async function analyzeOpportunityMatch(
   baseCvMarkdown: string,
-  opportunity: { title: string; org: string; description: string; eligibility: string | null }
+  opportunity: { title: string; org: string; description: string; eligibility: string | null },
+  observability: AiGenerationContext = {}
 ): Promise<{
   matchScore: number;
   matchedRequirements: string[];
@@ -251,7 +282,7 @@ Keep each requirement phrase under 12 words. Omit the "could not assess" caveat 
     max_completion_tokens: 700,
     response_format: { type: "json_object" },
     messages: [{ role: "user", content: prompt }],
-  });
+  }, observability);
 
   try {
     const parsed = JSON.parse(raw);
@@ -283,7 +314,8 @@ Keep each requirement phrase under 12 words. Omit the "could not assess" caveat 
  */
 export async function tailorCvForOpportunity(
   baseCvMarkdown: string,
-  opportunity: { title: string; org: string; description: string; eligibility: string | null }
+  opportunity: { title: string; org: string; description: string; eligibility: string | null },
+  observability: AiGenerationContext = {}
 ): Promise<{ content: string; matchScore: number | null }> {
   const prompt = `You are tailoring an existing CV for a specific opportunity application. Re-order and re-emphasize existing content so the most relevant skills/experience/education appear first and are framed in language that matches the opportunity's eligibility criteria and description. You may rephrase bullet points for relevance and tone. You must NOT invent new facts, employers, dates, or qualifications that are not in the original CV.
 
@@ -307,7 +339,7 @@ Respond with JSON only, in this exact shape:
     max_completion_tokens: 2200,
     response_format: { type: "json_object" },
     messages: [{ role: "user", content: prompt }],
-  });
+  }, observability);
 
   try {
     const parsed = JSON.parse(raw);
@@ -332,14 +364,17 @@ Respond with JSON only, in this exact shape:
  * criteria, and feedback on a fail must give specific, actionable reasons —
  * never a vague "good effort" that hides whether the user actually passed.
  */
-export async function evaluateCheckpointSubmission(input: {
-  checkpointTitle: string;
-  checkpointDescription: string | null;
-  learningPoints: string[];
-  evaluationCriteria: string | null;
-  submissionText: string | null;
-  submissionUrl: string | null;
-}): Promise<{
+export async function evaluateCheckpointSubmission(
+  input: {
+    checkpointTitle: string;
+    checkpointDescription: string | null;
+    learningPoints: string[];
+    evaluationCriteria: string | null;
+    submissionText: string | null;
+    submissionUrl: string | null;
+  },
+  observability: AiGenerationContext = {}
+): Promise<{
   passed: boolean;
   feedback: string;
   strengths: string[];
@@ -367,7 +402,7 @@ If no real content was submitted (empty, a placeholder, or clearly not an attemp
     response_format: { type: "json_object" },
     max_completion_tokens: 600,
     messages: [{ role: "user", content: prompt }],
-  });
+  }, observability);
 
   try {
     const parsed = JSON.parse(content);

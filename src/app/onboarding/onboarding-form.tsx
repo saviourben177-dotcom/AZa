@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { BareShell, Checkbox, Form, SelectField, TextField } from "@/components/aza/kit";
 import { api } from "@/lib/aza/api";
+import posthog from "posthog-js";
 
 export default function OnboardingForm({ initialFullName }: { initialFullName: string | null }) {
   const router = useRouter();
@@ -18,6 +19,7 @@ export default function OnboardingForm({ initialFullName }: { initialFullName: s
       <Form
         onSubmit={async (d) => {
           await api.completeOnboarding(d);
+          posthog.capture("onboarding_completed");
           router.push("/welcome");
         }}
         submitLabel="Continue"

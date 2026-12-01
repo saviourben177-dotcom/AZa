@@ -57,6 +57,10 @@ export async function generateMyBaseCv() {
     experience: cvExperience,
     certifications: cvCertifications,
     skills: cv.skills ?? [],
+  }, {
+    distinctId: user.id,
+    sessionId: null,
+    spanName: "cv_generation",
   });
 
   const { error } = await supabase
@@ -104,6 +108,10 @@ export async function tailorCvForOpportunityId(
     org: opp.org,
     description: opp.description,
     eligibility: opp.eligibility,
+  }, {
+    distinctId: user.id,
+    sessionId: null,
+    spanName: "cv_tailoring",
   });
 
   const { error } = await supabase

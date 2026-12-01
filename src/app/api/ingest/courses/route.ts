@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runMetadataIngestPhase, runExtractionBatchPhase } from "@/lib/ingest/run-open-content";
+import { emitIngestLog, flushPostHogLogs } from "@/instrumentation";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60; // only takes effect on Pro/Enterprise — see run-open-content.ts for why neither phase below depends on it
@@ -32,9 +33,26 @@ export async function POST(req: NextRequest) {
 
   if (phase === "metadata") {
     const result = await runMetadataIngestPhase();
+    emitIngestLog("course metadata ingest completed", {
+      event: "course_metadata_ingest_completed",
+      trigger: "manual",
+      outcome: result.ok ? "succeeded" : "failed",
+      metadata_upserted_count: result.upserted,
+    });
+    await flushPostHogLogs();
+
     return NextResponse.json(result, { status: result.ok ? 200 : 500 });
   }
 
   const result = await runExtractionBatchPhase();
+  emitIngestLog("course extraction batch completed", {
+    event: "course_extraction_batch_completed",
+    trigger: "manual",
+    outcome: result.ok ? "succeeded" : "failed",
+    extraction_processed_count: result.processed,
+    remaining_pending_count: result.remainingPending,
+  });
+  await flushPostHogLogs();
+
   return NextResponse.json(result, { status: result.ok ? 200 : 500 });
 }

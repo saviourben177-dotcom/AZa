@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import posthog from "posthog-js";
 
 // This only fires if the root layout itself throws, which is rare — but
 // when it does, Next.js skips layout.tsx entirely, so this file has to
@@ -14,6 +15,19 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
+    const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
+    const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+
+    if (token && host) {
+      posthog.init(token, {
+        api_host: host,
+        defaults: "2026-08-30",
+        capture_exceptions: true,
+        debug: process.env.NODE_ENV === "development",
+      });
+      posthog.captureException(error);
+    }
+
     console.error("Aza global error:", error);
   }, [error]);
 
