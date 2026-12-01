@@ -1,7 +1,7 @@
 "use client";
 
 import { Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
@@ -13,6 +13,7 @@ export default function AssistantPage() {
     { me: boolean; text: string; note?: string | undefined; error?: boolean }[]
   >([]);
   const [busy, setBusy] = useState(false);
+  const sessionId = useRef(crypto.randomUUID());
 
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -23,7 +24,7 @@ export default function AssistantPage() {
     setMsgs((m) => [...m, { me: true, text: q }]);
     setBusy(true);
     try {
-      const { answer, hasResults } = await api.askAssistant(q);
+      const { answer, hasResults } = await api.askAssistant(q, sessionId.current);
       setMsgs((m) => [
         ...m,
         {

@@ -69,7 +69,11 @@ export async function uploadAndExtractDocument(formData: FormData) {
     const base64 = Buffer.from(buffer).toString("base64");
     const dataUrl = `data:${file.type};base64,${base64}`;
 
-    const extracted = await extractCredentialFromImage(dataUrl, docType);
+    const extracted = await extractCredentialFromImage(dataUrl, docType, {
+      distinctId: user.id,
+      sessionId: null,
+      spanName: "credential_ocr",
+    });
 
     await supabase
       .from("cv_documents")

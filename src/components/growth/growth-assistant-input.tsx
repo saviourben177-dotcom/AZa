@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { askGrowthHub } from "@/lib/actions/growth-assistant";
+import posthog from "posthog-js";
 
 export default function GrowthAssistantInput({ isAuthed }: { isAuthed: boolean }) {
   const [question, setQuestion] = useState("");
@@ -10,6 +11,7 @@ export default function GrowthAssistantInput({ isAuthed }: { isAuthed: boolean }
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
+  const sessionId = useRef(crypto.randomUUID());
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,7 +27,10 @@ export default function GrowthAssistantInput({ isAuthed }: { isAuthed: boolean }
     setAnswer(null);
     startTransition(async () => {
       try {
-        const result = await askGrowthHub(trimmed);
+        const result = await askGrowthHub(trimmed, sessionId.current);
+        posthog.capture("growth_assistant_answered", {
+          question_length: trimmed.length,
+        });
         setAnswer(result.answer);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong — try again");

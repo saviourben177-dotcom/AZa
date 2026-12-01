@@ -255,7 +255,7 @@ export const api = {
   },
 
   // Groq via server action
-  askAssistant: (question: string) => askGrowthAssistant({ question }),
+  askAssistant: (question: string, sessionId?: string) => askGrowthAssistant({ question, sessionId }),
 
   // business
   createBusiness: async (d: Payload) => {

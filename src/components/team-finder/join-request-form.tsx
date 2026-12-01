@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { sendJoinRequest } from "@/lib/actions/team-finder";
+import posthog from "posthog-js";
 
 interface RoleOption {
   id: string;
@@ -20,7 +21,10 @@ export default function JoinRequestForm({
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(formData: FormData) {
-    startTransition(() => sendJoinRequest(formData));
+    startTransition(async () => {
+      await sendJoinRequest(formData);
+      posthog.capture("team_join_request_sent");
+    });
   }
 
   return (

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import posthog from "posthog-js";
 
 export default function ErrorBoundary({
   error,
@@ -11,8 +12,8 @@ export default function ErrorBoundary({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Log to the console (and, if you wire one up later, an error
-    // reporting service) without ever showing this raw detail to users.
+    posthog.captureException(error);
+    // Log to the console without ever showing this raw detail to users.
     console.error("Aza route error:", error);
   }, [error]);
 

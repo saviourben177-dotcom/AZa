@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { generateMyBaseCv } from "@/lib/actions/cv-generate";
+import posthog from "posthog-js";
 
 export default function CvGenerateButton({ hasGenerated }: { hasGenerated: boolean }) {
   const [isPending, startTransition] = useTransition();
@@ -12,6 +13,9 @@ export default function CvGenerateButton({ hasGenerated }: { hasGenerated: boole
     startTransition(async () => {
       try {
         await generateMyBaseCv();
+        posthog.capture("cv_generated", {
+          generation_type: hasGenerated ? "regenerated" : "generated",
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Could not generate CV");
       }
