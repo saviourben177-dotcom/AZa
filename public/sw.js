@@ -27,6 +27,29 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// A single flaky request (one dropped packet, a brief mobile-data hiccup)
+// must not make the whole app look "offline" — that's indistinguishable
+// from a real outage to the person using it, and mobile connections drop
+// individual requests far more often than they go genuinely offline.
+// Retry a couple of times with a short delay before giving up and
+// showing the offline fallback.
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithRetry(request, attempts = 3, delayMs = 400) {
+  let lastError;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetch(request.clone());
+    } catch (err) {
+      lastError = err;
+      if (i < attempts - 1) await sleep(delayMs * (i + 1));
+    }
+  }
+  throw lastError;
+}
+
 function isStaticAsset(request) {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return false;
@@ -44,7 +67,7 @@ self.addEventListener("fetch", (event) => {
   // nothing cached is available.
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(() => caches.match(OFFLINE_URL))
+      fetchWithRetry(request).catch(() => caches.match(OFFLINE_URL))
     );
     return;
   }
