@@ -144,7 +144,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       ) : (
         <div className="grid gap-3">
           {ideas.map((i) => (
-            <IdeaCard key={i.id} idea={i} currentUserId={user?.id} />
+            <IdeaCard key={i.id} idea={i} />
           ))}
         </div>
       )}

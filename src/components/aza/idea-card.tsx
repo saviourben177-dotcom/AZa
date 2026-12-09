@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Bookmark, ChevronUp, MessageCircle, Share2, Target } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -15,24 +14,17 @@ function countComments(i: Idea) {
   return i.comments.reduce((n, c) => n + 1 + (c.replies?.length ?? 0), 0);
 }
 
-export function IdeaActions({ idea, full, isAuthed }: { idea: Idea; full?: boolean; isAuthed?: boolean }) {
+export function IdeaActions({ idea, full }: { idea: Idea; full?: boolean }) {
   const [up, setUp] = useState(idea.isUpvoted ?? false);
   const [upvotes, setUpvotes] = useState(idea.upvotes);
   const [saved, setSaved] = useState(idea.isSaved ?? false);
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
   const isRealIdea = idea.isUpvoted !== undefined; // real ideas always set this via the mapper
-
-  const nextUrl = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : `/growth/ideas/${idea.id}`;
   const btn = "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground";
 
   function handleUpvote() {
     if (!isRealIdea) {
       setUp((v) => !v);
-      return;
-    }
-    if (!isAuthed) {
-      router.push(`/login?next=${encodeURIComponent(nextUrl)}`);
       return;
     }
     const next = !up;
@@ -52,10 +44,6 @@ export function IdeaActions({ idea, full, isAuthed }: { idea: Idea; full?: boole
   function handleSave() {
     if (!isRealIdea) {
       setSaved((v) => !v);
-      return;
-    }
-    if (!isAuthed) {
-      router.push(`/login?next=${encodeURIComponent(nextUrl)}`);
       return;
     }
     const next = !saved;
@@ -123,7 +111,7 @@ export function IdeaCard({ idea, currentUserId }: { idea: Idea; currentUserId?: 
       >
         {idea.pitch}
       </Link>
-      <IdeaActions idea={idea} isAuthed={!!currentUserId} />
+      <IdeaActions idea={idea} />
     </article>
   );
 }

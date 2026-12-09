@@ -40,9 +40,6 @@ function NativeHandoff() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
-      {state !== "error" && (
-        <span className="mb-1 h-7 w-7 animate-spin rounded-full border-2 border-ink/15 border-t-ink/60" aria-hidden="true" />
-      )}
       <h1 className="font-display text-[18px] font-bold text-ink">
         {state === "error" ? "Something went wrong" : "Signing you in…"}
       </h1>

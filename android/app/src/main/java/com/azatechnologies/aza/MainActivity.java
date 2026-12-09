@@ -90,7 +90,9 @@ public class MainActivity extends BridgeActivity {
                 // Don't call super.onReceivedError here — that lets Chromium
                 // paint its own "can't open a-za.vercel.app" page underneath
                 // our overlay. We want only our own error screen visible.
-                showError(getLoadErrorMessage(error));
+                showError(isNetworkAvailable()
+                        ? "Connection failed. Tap Retry."
+                        : "No internet connection. Tap Retry.");
             }
 
             @Override
@@ -196,30 +198,10 @@ public class MainActivity extends BridgeActivity {
             android.net.Network nw = cm.getActiveNetwork();
             if (nw == null) return false;
             NetworkCapabilities caps = cm.getNetworkCapabilities(nw);
-            return caps != null
-                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
         } else {
             android.net.NetworkInfo netInfo = cm.getActiveNetworkInfo();
             return netInfo != null && netInfo.isConnected();
-        }
-    }
-
-    private String getLoadErrorMessage(WebResourceError error) {
-        if (!isNetworkAvailable()) {
-            return "No internet connection. Check your connection and tap Retry.";
-        }
-
-        switch (error.getErrorCode()) {
-            case WebViewClient.ERROR_HOST_LOOKUP:
-                return "Aza's server could not be found. Check your DNS connection and tap Retry.";
-            case WebViewClient.ERROR_CONNECT:
-            case WebViewClient.ERROR_TIMEOUT:
-                return "Aza's server could not be reached. Tap Retry.";
-            case WebViewClient.ERROR_FAILED_SSL_HANDSHAKE:
-                return "A secure connection could not be established. Check your date and time, then tap Retry.";
-            default:
-                return "Aza could not load right now. Tap Retry.";
         }
     }
 
