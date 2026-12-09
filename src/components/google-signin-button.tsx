@@ -91,6 +91,13 @@ export default function GoogleSignInButton({
 }) {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
+  // Tracks whether Google's own renderButton() iframe actually mounted
+  // in the "fallback" container. We must NOT hide our own clickable
+  // button just because status flipped to "fallback" — if
+  // renderButton() hasn't succeeded yet (or throws), hiding our button
+  // leaves nothing tappable on screen at all. See fallbackRendered
+  // effect below, which flips this to true only on confirmed success.
+  const [fallbackMounted, setFallbackMounted] = useState(false);
   const [tapError, setTapError] = useState<string | null>(null);
   const [debugDetail, setDebugDetail] = useState<string | null>(null);
   const initialized = useRef(false);
@@ -333,9 +340,16 @@ export default function GoogleSignInButton({
         width: 320,
       });
       fallbackRendered.current = true;
+      // Only now is it safe to hide our own button — Google's real
+      // button has confirmed it mounted, so there's still exactly one
+      // clickable control, never zero.
+      setFallbackMounted(true);
     } catch (err) {
       console.error("Google renderButton fallback failed:", err);
       setDebugDetail((d) => d ?? `renderButton fallback: ${describeError(err)}`);
+      // renderButton failed — keep our own button visible and usable
+      // (handleButtonClick still works via accounts.id.prompt()) rather
+      // than leaving the screen with nothing tappable.
     }
   }, [status, isNative]);
 
@@ -440,7 +454,7 @@ export default function GoogleSignInButton({
         onClick={handleButtonClick}
         disabled={loading}
         className={`flex w-full items-center justify-center gap-2.5 rounded-pill border border-line-strong bg-surface py-3.5 text-[14.5px] font-bold text-ink shadow-card transition active:scale-[0.98] disabled:opacity-60 ${
-          !isNative && status === "fallback" ? "hidden" : ""
+          !isNative && fallbackMounted ? "hidden" : ""
         }`}
       >
         <Image

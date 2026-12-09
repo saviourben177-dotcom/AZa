@@ -11,6 +11,8 @@ import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.webkit.WebResourceError;
@@ -32,6 +34,18 @@ public class MainActivity extends BridgeActivity {
     private static final String APP_URL = "https://a-za.vercel.app";
     private static final long EXIT_CONFIRM_WINDOW_MS = 2000;
 
+    // Vercel's own request logs show plenty of 200s landing around the same
+    // moments the WebView reports a failed load here — the request reaches
+    // the server fine, but the connection drops before the page finishes
+    // transferring (flaky mobile network, not a real outage, not a server
+    // crash). A single failed attempt isn't good evidence anything is
+    // actually down, so retry a few times quietly before bothering the user
+    // with the error screen at all — same idea as sw.js's fetchWithRetry,
+    // applied here because the native WebView's own navigation doesn't go
+    // through that service worker.
+    private static final int MAX_AUTO_RETRIES = 3;
+    private static final long RETRY_BASE_DELAY_MS = 1200;
+
     private LinearLayout loadingOverlay;
     private LinearLayout errorState;
     private Button retryButton;
@@ -39,6 +53,8 @@ public class MainActivity extends BridgeActivity {
     private TextView errorMessage;
     private View logoView;
     private long lastBackPressTime = 0;
+    private int retryAttempt = 0;
+    private final Handler retryHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -75,6 +91,12 @@ public class MainActivity extends BridgeActivity {
                 if ("about:blank".equals(url)) {
                     return;
                 }
+                // A page actually finished loading — clear any pending quiet
+                // retry and reset the counter so a later failure gets the
+                // full set of retries again, instead of inheriting an
+                // exhausted count from an unrelated earlier hiccup.
+                retryHandler.removeCallbacksAndMessages(null);
+                retryAttempt = 0;
                 hideLoadingOverlay();
             }
 
@@ -87,12 +109,31 @@ public class MainActivity extends BridgeActivity {
                 if (!request.isForMainFrame()) {
                     return;
                 }
+
+                // No validated device connectivity at all: retrying won't
+                // help, so fail straight to the error screen.
+                if (!isNetworkAvailable()) {
+                    retryAttempt = 0;
+                    showError(getLoadErrorMessage(error));
+                    return;
+                }
+
+                // Device has a working connection, but this particular load
+                // still failed — likely a dropped/reset connection rather
+                // than a real outage (see MAX_AUTO_RETRIES comment above).
+                // Retry quietly a few times before showing an error screen.
+                if (retryAttempt < MAX_AUTO_RETRIES) {
+                    retryAttempt++;
+                    long delay = RETRY_BASE_DELAY_MS * retryAttempt;
+                    retryHandler.postDelayed(() -> attemptLoad(), delay);
+                    return;
+                }
+
                 // Don't call super.onReceivedError here — that lets Chromium
                 // paint its own "can't open a-za.vercel.app" page underneath
                 // our overlay. We want only our own error screen visible.
-                showError(isNetworkAvailable()
-                        ? "Connection failed. Tap Retry."
-                        : "No internet connection. Tap Retry.");
+                retryAttempt = 0;
+                showError(getLoadErrorMessage(error));
             }
 
             @Override
@@ -163,9 +204,27 @@ public class MainActivity extends BridgeActivity {
         setIntent(intent);
     }
 
+    @Override
+    protected void onDestroy() {
+        retryHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    // Entry point for a fresh load: app cold start, or the user tapping the
+    // visible Retry button. Resets the auto-retry counter so this always
+    // gets the full set of quiet retries before showing an error again.
     private void loadAppUrl() {
+        retryHandler.removeCallbacksAndMessages(null);
+        retryAttempt = 0;
+        attemptLoad();
+    }
+
+    // Does the actual (re)load, without touching the retry counter — used
+    // both by loadAppUrl() and by the quiet auto-retry in onReceivedError().
+    private void attemptLoad() {
         if (!isNetworkAvailable()) {
-            showError("No internet connection. Tap Retry.");
+            retryAttempt = 0;
+            showError("No internet connection. Check your connection and tap Retry.");
             return;
         }
 
@@ -198,10 +257,30 @@ public class MainActivity extends BridgeActivity {
             android.net.Network nw = cm.getActiveNetwork();
             if (nw == null) return false;
             NetworkCapabilities caps = cm.getNetworkCapabilities(nw);
-            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            return caps != null
+                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
         } else {
             android.net.NetworkInfo netInfo = cm.getActiveNetworkInfo();
             return netInfo != null && netInfo.isConnected();
+        }
+    }
+
+    private String getLoadErrorMessage(WebResourceError error) {
+        if (!isNetworkAvailable()) {
+            return "No internet connection. Check your connection and tap Retry.";
+        }
+
+        switch (error.getErrorCode()) {
+            case WebViewClient.ERROR_HOST_LOOKUP:
+                return "Aza's server could not be found. Check your DNS connection and tap Retry.";
+            case WebViewClient.ERROR_CONNECT:
+            case WebViewClient.ERROR_TIMEOUT:
+                return "Aza's server could not be reached. Tap Retry.";
+            case WebViewClient.ERROR_FAILED_SSL_HANDSHAKE:
+                return "A secure connection could not be established. Check your date and time, then tap Retry.";
+            default:
+                return "Aza could not load right now. Tap Retry.";
         }
     }
 
