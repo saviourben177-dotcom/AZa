@@ -89,7 +89,7 @@ async function safeFetch(url: string, init?: RequestInit): Promise<Response | nu
     const res = await fetch(url, {
       ...init,
       headers: {
-        "User-Agent": "AzaCourseFinder/1.0 (+https://a-za.vercel.app)",
+        "User-Agent": "AzaCourseFinder/1.0 (+https://www.azatechnologie.site)",
         ...(init?.headers ?? {}),
       },
     });

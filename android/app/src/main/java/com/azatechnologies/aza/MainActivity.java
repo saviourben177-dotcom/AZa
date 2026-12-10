@@ -31,7 +31,11 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
-    private static final String APP_URL = "https://a-za.vercel.app";
+    // a-za.vercel.app (the shared *.vercel.app zone) has been unreachable
+    // on some networks; azatechnologie.site is our own domain and has been
+    // confirmed working on the same connections. Using it here as a
+    // stopgap until the root cause is found.
+    private static final String APP_URL = "https://www.azatechnologie.site";
     private static final long EXIT_CONFIRM_WINDOW_MS = 2000;
 
     // Vercel's own request logs show plenty of 200s landing around the same
@@ -130,7 +134,7 @@ public class MainActivity extends BridgeActivity {
                 }
 
                 // Don't call super.onReceivedError here — that lets Chromium
-                // paint its own "can't open a-za.vercel.app" page underneath
+                // paint its own "can't open APP_URL" page underneath
                 // our overlay. We want only our own error screen visible.
                 retryAttempt = 0;
                 showError(getLoadErrorMessage(error));
