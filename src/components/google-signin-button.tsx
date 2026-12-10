@@ -157,9 +157,7 @@ export default function GoogleSignInButton({
     setLoading(true);
     setTapError(null);
     try {
-      // a-za.vercel.app (the shared *.vercel.app zone) has been unreachable
-      // on some networks; fall back to our own working custom domain.
-      const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.azatechnologie.site";
+      const origin = process.env.NEXT_PUBLIC_SITE_URL ?? "https://a-za.vercel.app";
       const url = `${origin}${handoffPath}?next=${encodeURIComponent(next)}&handoff=1`;
       await Browser.open({ url });
       // loading stays true until the deep-link listener resolves it, or

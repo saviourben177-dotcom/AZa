@@ -31,11 +31,7 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
-    // a-za.vercel.app (the shared *.vercel.app zone) has been unreachable
-    // on some networks; azatechnologie.site is our own domain and has been
-    // confirmed working on the same connections. Using it here as a
-    // stopgap until the root cause is found.
-    private static final String APP_URL = "https://www.azatechnologie.site";
+    private static final String APP_URL = "https://a-za.vercel.app";
     private static final long EXIT_CONFIRM_WINDOW_MS = 2000;
 
     // Vercel's own request logs show plenty of 200s landing around the same

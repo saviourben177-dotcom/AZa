@@ -122,7 +122,7 @@ async function safeFetch(url: string, init?: RequestInit): Promise<Response | nu
         // Some sources (WordPress sites especially) reject requests with
         // no or generic User-Agent headers. Identify honestly rather than
         // spoofing a browser.
-        "User-Agent": "AzaOpportunityFinder/1.0 (+https://www.azatechnologie.site)",
+        "User-Agent": "AzaOpportunityFinder/1.0 (+https://a-za.vercel.app)",
         ...(init?.headers ?? {}),
       },
     });

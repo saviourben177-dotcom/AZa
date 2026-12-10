@@ -5,11 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Aza',
   webDir: 'public',
   server: {
-    // a-za.vercel.app (the shared *.vercel.app zone) has been unreachable
-    // on some networks; azatechnologie.site is our own domain and has been
-    // confirmed working on the same connections. Using it here as a
-    // stopgap until the root cause is found.
-    url: 'https://www.azatechnologie.site',
+    url: 'https://a-za.vercel.app',
     cleartext: false
   }
 };
