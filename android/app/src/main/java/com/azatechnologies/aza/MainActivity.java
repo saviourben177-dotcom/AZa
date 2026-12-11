@@ -46,15 +46,26 @@ public class MainActivity extends BridgeActivity {
     private static final int MAX_AUTO_RETRIES = 3;
     private static final long RETRY_BASE_DELAY_MS = 1200;
 
+    // A real network timeout (ERR_TIMED_OUT) can take Android's own socket
+    // timeout — often 60s or more — to even fire onReceivedError once. Until
+    // then the overlay just sits there with a bare spinner, which on a
+    // mostly-black background (see overlay_loading.xml) reads as a frozen or
+    // black screen rather than "still working on it". Surface a message
+    // after a short wait so it's visibly still trying, not stuck.
+    private static final long SLOW_LOAD_HINT_DELAY_MS = 6000;
+
     private LinearLayout loadingOverlay;
     private LinearLayout errorState;
     private Button retryButton;
     private ProgressBar loadingBar;
     private TextView errorMessage;
+    private TextView slowLoadHint;
     private View logoView;
     private long lastBackPressTime = 0;
     private int retryAttempt = 0;
     private final Handler retryHandler = new Handler(Looper.getMainLooper());
+    private final Handler slowLoadHandler = new Handler(Looper.getMainLooper());
+    private final Runnable slowLoadRunnable = this::showSlowLoadHint;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -66,6 +77,7 @@ public class MainActivity extends BridgeActivity {
         retryButton = overlay.findViewById(R.id.retryButton);
         loadingBar = overlay.findViewById(R.id.loadingBar);
         errorMessage = overlay.findViewById(R.id.errorMessage);
+        slowLoadHint = overlay.findViewById(R.id.slowLoadHint);
         logoView = overlay.findViewById(R.id.logoImage);
 
         addContentView(overlay, new LinearLayout.LayoutParams(
@@ -96,6 +108,7 @@ public class MainActivity extends BridgeActivity {
                 // full set of retries again, instead of inheriting an
                 // exhausted count from an unrelated earlier hiccup.
                 retryHandler.removeCallbacksAndMessages(null);
+                slowLoadHandler.removeCallbacks(slowLoadRunnable);
                 retryAttempt = 0;
                 hideLoadingOverlay();
             }
@@ -125,6 +138,13 @@ public class MainActivity extends BridgeActivity {
                 if (retryAttempt < MAX_AUTO_RETRIES) {
                     retryAttempt++;
                     long delay = RETRY_BASE_DELAY_MS * retryAttempt;
+                    // Blank the page now, not just on final failure. Without
+                    // this, Chromium is free to paint its own raw error
+                    // interstitial for the gap between this failed attempt
+                    // and the next retry's loadUrl() actually landing — the
+                    // exact "net::ERR_TIMED_OUT page" the overlay is meant
+                    // to prevent the user from ever seeing.
+                    bridge.getWebView().loadUrl("about:blank");
                     retryHandler.postDelayed(() -> attemptLoad(), delay);
                     return;
                 }
@@ -207,6 +227,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onDestroy() {
         retryHandler.removeCallbacksAndMessages(null);
+        slowLoadHandler.removeCallbacks(slowLoadRunnable);
         super.onDestroy();
     }
 
@@ -219,6 +240,17 @@ public class MainActivity extends BridgeActivity {
         attemptLoad();
     }
 
+    // Shows a "still trying" hint under the spinner after a short delay,
+    // so a genuinely slow connection never looks like a frozen or black
+    // screen. Cleared by onPageFinished and onDestroy; re-armed on every
+    // fresh attemptLoad() so it fires again for each new load, not just
+    // the first one.
+    private void showSlowLoadHint() {
+        if (slowLoadHint != null && loadingBar.getVisibility() == View.VISIBLE) {
+            slowLoadHint.setVisibility(View.VISIBLE);
+        }
+    }
+
     // Does the actual (re)load, without touching the retry counter — used
     // both by loadAppUrl() and by the quiet auto-retry in onReceivedError().
     private void attemptLoad() {
@@ -229,9 +261,15 @@ public class MainActivity extends BridgeActivity {
         }
 
         errorState.setVisibility(View.GONE);
+        if (slowLoadHint != null) {
+            slowLoadHint.setVisibility(View.GONE);
+        }
         loadingBar.setVisibility(View.VISIBLE);
         loadingOverlay.setVisibility(View.VISIBLE);
         loadingOverlay.setAlpha(1f);
+
+        slowLoadHandler.removeCallbacks(slowLoadRunnable);
+        slowLoadHandler.postDelayed(slowLoadRunnable, SLOW_LOAD_HINT_DELAY_MS);
 
         bridge.getWebView().loadUrl(APP_URL);
     }
@@ -285,9 +323,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void showError(String msg) {
+        slowLoadHandler.removeCallbacks(slowLoadRunnable);
         loadingOverlay.setVisibility(View.VISIBLE);
         loadingOverlay.setAlpha(1f);
         loadingBar.setVisibility(View.GONE);
+        if (slowLoadHint != null) {
+            slowLoadHint.setVisibility(View.GONE);
+        }
         errorState.setVisibility(View.VISIBLE);
         errorMessage.setText(msg);
         // Blank out whatever Chromium tried to render (including its own
