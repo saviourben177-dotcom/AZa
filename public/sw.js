@@ -72,10 +72,33 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate. Serve from cache immediately
-  // if present (fast, works offline), then refresh the cache in the
-  // background for next time.
+  // JS chunks: network-first. CACHE_NAME never rotates between deploys
+  // (same sw.js bytes each time → browser never sees a new SW to install
+  // → activate's cache cleanup never re-runs), so stale-while-revalidate
+  // could serve an old cached chunk forever against a freshly deployed
+  // HTML/build — a silent hydration failure (blank white page, overlay
+  // already hidden, no error). Always try the network first for JS so a
+  // new deploy's HTML always runs its own matching JS; fall back to cache
+  // only when truly offline.
   if (isStaticAsset(request)) {
+    if (/\.js$/.test(new URL(request.url).pathname)) {
+      event.respondWith(
+        caches.open(CACHE_NAME).then(async (cache) => {
+          try {
+            const response = await fetch(request);
+            if (response && response.status === 200) cache.put(request, response.clone());
+            return response;
+          } catch (err) {
+            const cached = await cache.match(request);
+            if (cached) return cached;
+            throw err;
+          }
+        })
+      );
+      return;
+    }
+    // Other static assets (images/fonts/icons/css): stale-while-revalidate
+    // is still fine — a stale icon or image can't break hydration.
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(request);

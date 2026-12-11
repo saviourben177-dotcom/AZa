@@ -85,6 +85,13 @@ public class MainActivity extends BridgeActivity {
                 LinearLayout.LayoutParams.MATCH_PARENT
         ));
 
+        // The WebView itself defaults to a WHITE background. Any gap where
+        // the overlay isn't covering it yet (first attach, animation
+        // timing, about:blank during a retry) showed as a white flash.
+        // Match it to the overlay's near-black so there is never a white
+        // frame, no matter what race occurs.
+        bridge.getWebView().setBackgroundColor(android.graphics.Color.parseColor("#050C07"));
+
         logoView.setAlpha(0f);
         ObjectAnimator fadeIn = ObjectAnimator.ofFloat(logoView, "alpha", 0f, 1f);
         fadeIn.setDuration(600);
