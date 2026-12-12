@@ -316,16 +316,14 @@ public class MainActivity extends BridgeActivity {
             return "No internet connection. Check your connection and tap Retry.";
         }
 
+        // Device has working internet (checked above), so any error here is
+        // on our hosting provider's side, not the user's connection — say
+        // so plainly instead of pointing back at their network.
         switch (error.getErrorCode()) {
-            case WebViewClient.ERROR_HOST_LOOKUP:
-                return "Aza's server could not be found. Check your DNS connection and tap Retry.";
-            case WebViewClient.ERROR_CONNECT:
-            case WebViewClient.ERROR_TIMEOUT:
-                return "Aza's server could not be reached. Tap Retry.";
             case WebViewClient.ERROR_FAILED_SSL_HANDSHAKE:
-                return "A secure connection could not be established. Check your date and time, then tap Retry.";
+                return "A secure connection could not be established. Check your device's date and time, then tap Retry.";
             default:
-                return "Aza could not load right now. Tap Retry.";
+                return "Sorry, Aza is temporarily unavailable. This is on our end, not your connection — please try again shortly.";
         }
     }
 
