@@ -1,12 +1,9 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 import { NIGERIA_STATE_NAMES, zoneForState } from "@/lib/nigeria-locations";
 import { COUNTRY_NAMES } from "@/lib/countries";
 
 export async function createBusiness(formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -63,20 +60,18 @@ export async function createBusiness(formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/businesses");
-  revalidatePath("/curator/businesses");
+  // revalidatePath("/businesses"), revalidatePath("/curator/businesses") removed — caller refetches/updates local state after a successful mutation.
 }
 
 export async function deleteBusiness(id: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const { error } = await supabase.from("businesses").delete().eq("id", id);
   if (error) throw new Error(error.message);
-  revalidatePath("/businesses");
-  revalidatePath("/curator/businesses");
+  // revalidatePath("/businesses"), revalidatePath("/curator/businesses") removed — caller refetches/updates local state after a successful mutation.
 }
 
 export async function submitBusinessRating(businessId: string, stars: number, comment: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -97,11 +92,11 @@ export async function submitBusinessRating(businessId: string, stars: number, co
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/businesses/directory/${businessId}`);
+  // revalidatePath(`/businesses/directory/${businessId}`) removed — caller refetches/updates local state after a successful mutation.
 }
 
 export async function deleteBusinessRating(businessId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -115,5 +110,5 @@ export async function deleteBusinessRating(businessId: string) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/businesses/directory/${businessId}`);
+  // revalidatePath(`/businesses/directory/${businessId}`) removed — caller refetches/updates local state after a successful mutation.
 }

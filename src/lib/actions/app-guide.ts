@@ -1,13 +1,11 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 
 // Persists that the signed-in user has finished (or skipped) the app
 // guide, so the server-rendered gate on the homepage (see src/app/page.tsx)
 // stops showing it on future loads. Silently no-ops for a signed-out
 // visitor — there is no profile row to update.
 export async function markGuideSeen() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

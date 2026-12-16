@@ -1,52 +1,82 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { PenLine } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, Empty } from "@/components/aza/kit";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { PageHeader } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { mapDbIdeaToPrototype } from "@/lib/aza/mappers";
+import type { Idea } from "@/lib/aza-data";
 
-export const dynamic = "force-dynamic";
+export default function MyIdeasPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [list, setList] = useState<Idea[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-export const metadata: Metadata = {
-  title: "My ideas — Aza Growth",
-  description: "Ideas you have shared with the Aza community.",
-};
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/growth/my-ideas");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        // Do not embed profiles here: this is an ownership query and it must still
+        // work when a profile is private or its public-profile policy changes.
+        const [{ data: dbIdeas, error: ideasError }, { data: profile }] = await Promise.all([
+          supabase
+            .from("ideas")
+            .select("*")
+            .eq("user_id", user.id)
+            .order("created_at", { ascending: false }),
+          // This is the signed-in user's own profile, so it remains available even
+          // when their public profile is hidden.
+          supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
+        ]);
 
-export default async function MyIdeasPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+        if (ideasError) throw new Error(`Could not load your ideas: ${ideasError.message}`);
 
-  if (!user) redirect("/login?next=/growth/my-ideas");
+        const authorName = profile?.full_name || user.email?.split("@")[0] || "Member";
+        setList(
+          (dbIdeas ?? []).map((i) =>
+            mapDbIdeaToPrototype({
+              ...i,
+              author_name: authorName,
+              author_avatar_url: profile?.avatar_url ?? null,
+            })
+          )
+        );
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Something went wrong loading this page.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
 
-  // Do not embed profiles here: this is an ownership query and it must still
-  // work when a profile is private or its public-profile policy changes.
-  const [{ data: dbIdeas, error }, { data: profile }] = await Promise.all([
-    supabase
-      .from("ideas")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false }),
-    // This is the signed-in user's own profile, so it remains available even
-    // when their public profile is hidden.
-    supabase.from("profiles").select("full_name, avatar_url").eq("id", user.id).maybeSingle(),
-  ]);
+  if (userLoading || loading || !user) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
-  if (error) throw new Error(`Could not load your ideas: ${error.message}`);
-
-  const authorName = profile?.full_name || user.email?.split("@")[0] || "Member";
-  const list = (dbIdeas ?? []).map((i) =>
-    mapDbIdeaToPrototype({
-      ...i,
-      author_name: authorName,
-      author_avatar_url: profile?.avatar_url ?? null,
-    })
-  );
+  if (error) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">{error}</div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

@@ -1,27 +1,54 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
-import Link from "next/link";
+"use client";
 
-export default async function CuratorLayout({
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
+
+export default function CuratorLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [authorized, setAuthorized] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  if (!user) redirect("/login?next=/curator");
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/curator");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
+        if (!profile || (profile.role !== "curator" && profile.role !== "admin")) {
+          router.replace("/profile");
+          return;
+        }
 
-  if (!profile || (profile.role !== "curator" && profile.role !== "admin")) {
-    redirect("/profile");
+        setAuthorized(true);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
+
+  if (userLoading || loading || !authorized) {
+    return (
+      <div className="flex justify-center px-4 pt-10">
+        <p className="text-[13px] text-ink/50">Loading…</p>
+      </div>
+    );
   }
 
   return (

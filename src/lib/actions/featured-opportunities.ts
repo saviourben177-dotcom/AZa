@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 import type { ApplicationStatus } from "@/lib/types";
 import { getFeaturedOpportunity } from "@/lib/aza/featured-opportunities";
 
@@ -16,7 +13,7 @@ export async function updateFeaturedOpportunityStatus(featuredId: string, status
   if (!VALID_STATUSES.includes(status)) throw new Error("Invalid status");
   if (!getFeaturedOpportunity(featuredId)) throw new Error("Unknown featured opportunity");
 
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -34,8 +31,7 @@ export async function updateFeaturedOpportunityStatus(featuredId: string, status
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/discover");
-  revalidatePath("/profile");
+  // revalidatePath("/discover"), revalidatePath("/profile") removed — caller refetches/updates local state after a successful mutation.
 }
 
 // Logged right before the external link opens, so a tap is recorded even
@@ -44,7 +40,7 @@ export async function updateFeaturedOpportunityStatus(featuredId: string, status
 export async function logFeaturedOpportunityClick(featuredId: string) {
   if (!getFeaturedOpportunity(featuredId)) throw new Error("Unknown featured opportunity");
 
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -1,15 +1,11 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 export async function updateProfile(formData: FormData): Promise<{ success: true }> {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/profile/edit");
+  if (!user) throw new Error("Not authenticated");
 
   const fullName = (formData.get("full_name") as string)?.trim();
   if (!fullName) {
@@ -78,6 +74,6 @@ export async function updateProfile(formData: FormData): Promise<{ success: true
     throw new Error(error.message || "Could not save your profile. Please try again.");
   }
 
-  revalidatePath("/profile");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
   return { success: true };
 }

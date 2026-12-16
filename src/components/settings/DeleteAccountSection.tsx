@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
 const CONFIRM_PHRASE = "DELETE";
 
@@ -20,11 +21,15 @@ export default function DeleteAccountSection() {
     setError(null);
 
     try {
-      const res = await fetch("/api/account/delete", { method: "POST" });
-      const data = await res.json();
+      const supabase = createClient();
+      const { data, error: invokeError } = await supabase.functions.invoke("account-delete", {
+        method: "POST",
+      });
 
-      if (!res.ok) {
-        throw new Error(data?.error ?? "Something went wrong. Please try again.");
+      if (invokeError) {
+        throw new Error(
+          (data as { error?: string } | null)?.error ?? invokeError.message ?? "Something went wrong. Please try again."
+        );
       }
 
       router.push("/account-deleted");

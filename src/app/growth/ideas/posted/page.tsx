@@ -1,21 +1,34 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { Share2, Heart, Users } from "lucide-react";
 
-export const dynamic = "force-dynamic";
+export default function IdeaPostedPage() {
+  const searchParams = useSearchParams();
+  const id = searchParams.get("id") ?? undefined;
 
-export default async function IdeaPostedPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ id?: string }>;
-}) {
-  const { id } = await searchParams;
-  const supabase = await createClient();
+  const [listedInTeamFinder, setListedInTeamFinder] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  let listedInTeamFinder = false;
-  if (id) {
-    const { data: idea } = await supabase.from("ideas").select("looking_for_collaborators").eq("id", id).single();
-    listedInTeamFinder = !!idea?.looking_for_collaborators;
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        if (id) {
+          const { data: idea } = await supabase.from("ideas").select("looking_for_collaborators").eq("id", id).single();
+          setListedInTeamFinder(!!idea?.looking_for_collaborators);
+        }
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [id]);
+
+  if (loading) {
+    return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
   }
 
   return (
@@ -85,7 +98,7 @@ export default async function IdeaPostedPage({
   );
 }
 
-function NextStep({ icon, title, subtitle }: { icon: React.ReactNode; title: string; subtitle: string }) {
+function NextStep({ icon, title, subtitle }: { icon: ReactNode; title: string; subtitle: string }) {
   return (
     <div className="flex items-start gap-3 rounded-card-sm border border-line-strong bg-surface p-3.5 shadow-card">
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-aza-light to-aza-light/40 shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_2px_6px_-2px_rgb(var(--accent)/0.35)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_2px_6px_-2px_rgb(var(--accent)/0.45)]">{icon}</div>
@@ -96,4 +109,3 @@ function NextStep({ icon, title, subtitle }: { icon: React.ReactNode; title: str
     </div>
   );
 }
-

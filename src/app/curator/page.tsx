@@ -1,5 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { OPPORTUNITY_CATEGORY_LABELS } from "@/lib/types";
 import { AppShell } from "@/components/aza/app-shell";
 import { btn, Empty, Stat } from "@/components/aza/kit";
@@ -7,14 +10,34 @@ import { PageHeader, Tag } from "@/components/aza/ui";
 import { ReportsQueue } from "@/components/aza/reports-queue";
 import DeleteOpportunityButton from "@/components/curator/delete-opportunity-button";
 
-export const dynamic = "force-dynamic";
+export default function CuratorPage() {
+  const [opportunities, setOpportunities] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function CuratorPage() {
-  const supabase = await createClient();
-  const { data: opportunities } = await supabase
-    .from("opportunities")
-    .select("*")
-    .order("deadline", { ascending: true, nullsFirst: false });
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("opportunities")
+          .select("*")
+          .order("deadline", { ascending: true, nullsFirst: false });
+        setOpportunities(data);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="flex justify-center py-10">
+          <p className="text-[13px] text-ink/50">Loading…</p>
+        </div>
+      </AppShell>
+    );
+  }
 
   const list = opportunities ?? [];
   const verifiedCount = list.filter((o) => o.curator_verified).length;

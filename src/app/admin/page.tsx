@@ -1,35 +1,75 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { AppShell } from "@/components/aza/app-shell";
 import { PageHeader } from "@/components/aza/ui";
 import { Stat } from "@/components/aza/kit";
 import { ReportsQueue } from "@/components/aza/reports-queue";
 
-export const dynamic = "force-dynamic";
+type AdminLogEntry = {
+  action: string;
+  table_name: string;
+  summary: string | null;
+  created_at: string;
+};
 
-export default async function AdminPage() {
-  const supabase = await createClient();
+export default function AdminPage() {
+  const [businessCount, setBusinessCount] = useState<number | null>(null);
+  const [ideaLibraryCount, setIdeaLibraryCount] = useState<number | null>(null);
+  const [teamCount, setTeamCount] = useState<number | null>(null);
+  const [courseCount, setCourseCount] = useState<number | null>(null);
+  const [recentLog, setRecentLog] = useState<AdminLogEntry[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const [{ count: businessCount }, { count: ideaLibraryCount }, { count: teamCount }, { count: courseCount }] =
-    await Promise.all([
-      supabase.from("businesses").select("*", { count: "exact", head: true }),
-      supabase.from("idea_library").select("*", { count: "exact", head: true }),
-      supabase
-        .from("ideas")
-        .select("*", { count: "exact", head: true })
-        .eq("looking_for_collaborators", true),
-      // Replaces the retired skill_paths count (guided Skills paths feature
-      // dropped — see the courses_prep_coins_schema migration). There is no
-      // dedicated /admin/courses moderation page yet, so this stat links
-      // through to the live /growth/courses list for now.
-      supabase.from("courses").select("*", { count: "exact", head: true }),
-    ]);
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const [
+          { count: businessCountRes },
+          { count: ideaLibraryCountRes },
+          { count: teamCountRes },
+          { count: courseCountRes },
+        ] = await Promise.all([
+          supabase.from("businesses").select("*", { count: "exact", head: true }),
+          supabase.from("idea_library").select("*", { count: "exact", head: true }),
+          supabase
+            .from("ideas")
+            .select("*", { count: "exact", head: true })
+            .eq("looking_for_collaborators", true),
+          // Replaces the retired skill_paths count (guided Skills paths feature
+          // dropped — see the courses_prep_coins_schema migration). There is no
+          // dedicated /admin/courses moderation page yet, so this stat links
+          // through to the live /growth/courses list for now.
+          supabase.from("courses").select("*", { count: "exact", head: true }),
+        ]);
+        setBusinessCount(businessCountRes);
+        setIdeaLibraryCount(ideaLibraryCountRes);
+        setTeamCount(teamCountRes);
+        setCourseCount(courseCountRes);
 
-  const { data: recentLog } = await supabase
-    .from("admin_content_log")
-    .select("action, table_name, summary, created_at")
-    .order("created_at", { ascending: false })
-    .limit(20);
+        const { data: recentLogData } = await supabase
+          .from("admin_content_log")
+          .select("action, table_name, summary, created_at")
+          .order("created_at", { ascending: false })
+          .limit(20);
+        setRecentLog(recentLogData);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <AppShell>
+        <PageHeader title="Admin" sub="Moderate content and manage the platform." />
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

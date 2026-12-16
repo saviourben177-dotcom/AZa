@@ -51,6 +51,10 @@ export default function EditProfileForm({
         toast.success("Profile updated");
         router.push("/profile");
       } catch (err) {
+        if (err instanceof Error && err.message === "Not authenticated") {
+          router.push("/login?next=/profile/edit");
+          return;
+        }
         const message = err instanceof Error ? err.message : "Something went wrong. Try again.";
         setError(message);
         toast.error(message);

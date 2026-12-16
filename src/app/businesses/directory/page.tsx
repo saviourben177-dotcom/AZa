@@ -1,57 +1,86 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn, Empty, Stars } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Business directory — Aza",
-  description: "Find and rate local businesses run by young founders.",
+type ViewBusiness = {
+  id: string;
+  name: string;
+  mark: string;
+  category: string;
+  location: string;
+  rating: number;
+  reviews: number;
+  description: string;
+  verified: boolean;
 };
 
-export default async function BusinessDirectoryPage() {
-  const supabase = await createClient();
-  const { data: dbBusinesses } = await supabase
-    .from("businesses")
-    .select("*")
-    .order("name")
-    .limit(50);
+export default function BusinessDirectoryPage() {
+  const [list, setList] = useState<ViewBusiness[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const businesses = dbBusinesses ?? [];
-  const { data: ratingsRaw } =
-    businesses.length > 0
-      ? await supabase
-          .from("business_ratings")
-          .select("business_id, stars")
-          .in("business_id", businesses.map((b) => b.id))
-      : { data: [] as { business_id: string; stars: number }[] };
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: dbBusinesses } = await supabase
+          .from("businesses")
+          .select("*")
+          .order("name")
+          .limit(50);
 
-  const ratingsByBusiness = new Map<string, number[]>();
-  for (const r of ratingsRaw ?? []) {
-    const arr = ratingsByBusiness.get(r.business_id) ?? [];
-    arr.push(r.stars);
-    ratingsByBusiness.set(r.business_id, arr);
+        const businesses = dbBusinesses ?? [];
+        const { data: ratingsRaw } =
+          businesses.length > 0
+            ? await supabase
+                .from("business_ratings")
+                .select("business_id, stars")
+                .in("business_id", businesses.map((b) => b.id))
+            : { data: [] as { business_id: string; stars: number }[] };
+
+        const ratingsByBusiness = new Map<string, number[]>();
+        for (const r of ratingsRaw ?? []) {
+          const arr = ratingsByBusiness.get(r.business_id) ?? [];
+          arr.push(r.stars);
+          ratingsByBusiness.set(r.business_id, arr);
+        }
+
+        const resolved = businesses.map((b) => {
+          const ratings = ratingsByBusiness.get(b.id) ?? [];
+          const avgRating =
+            ratings.length > 0 ? ratings.reduce((a, c) => a + c, 0) / ratings.length : 0;
+          return {
+            id: b.id,
+            name: b.name,
+            mark: b.name.slice(0, 2).toUpperCase(),
+            category: b.category ?? "Services",
+            location: b.location ?? "Nigeria",
+            rating: Math.round(avgRating * 10) / 10,
+            reviews: ratings.length,
+            description: b.description ?? "",
+            verified: true,
+          };
+        });
+        setList(resolved);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <AppShell>
+        <BackLink to="/businesses" label="Business" />
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   }
-
-  const list = businesses.map((b) => {
-    const ratings = ratingsByBusiness.get(b.id) ?? [];
-    const avgRating = ratings.length > 0 ? ratings.reduce((a, c) => a + c, 0) / ratings.length : 0;
-    return {
-      id: b.id,
-      name: b.name,
-      mark: b.name.slice(0, 2).toUpperCase(),
-      category: b.category ?? "Services",
-      location: b.location ?? "Nigeria",
-      rating: Math.round(avgRating * 10) / 10,
-      reviews: ratings.length,
-      description: b.description ?? "",
-      verified: true,
-    };
-  });
 
   return (
     <AppShell>

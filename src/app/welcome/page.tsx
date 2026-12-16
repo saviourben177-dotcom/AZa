@@ -1,27 +1,56 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { INTRO_COOKIE } from "@/lib/intro/cookie";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
+import { hasSeenIntro } from "@/lib/intro/storage";
 import WelcomeCard from "./welcome-card";
 
-export const dynamic = "force-dynamic";
+export default function WelcomePage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [loading, setLoading] = useState(true);
+  const [redirecting, setRedirecting] = useState(false);
+  const [opportunityCount, setOpportunityCount] = useState(0);
 
-export default async function WelcomePage() {
-  // Authenticated users never need the pre-auth pitch — send them home.
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user) redirect("/");
+  useEffect(() => {
+    if (userLoading) return;
 
-  // Already seen it on this device — don't force it again.
-  const cookieStore = await cookies();
-  const hasSeenIntro = cookieStore.get(INTRO_COOKIE)?.value === "1";
-  if (hasSeenIntro) redirect("/login");
+    // Authenticated users never need the pre-auth pitch — send them home.
+    if (user) {
+      setRedirecting(true);
+      router.replace("/");
+      return;
+    }
 
-  const { count } = await supabase
-    .from("opportunities")
-    .select("*", { count: "exact", head: true });
+    // Already seen it on this device — don't force it again.
+    if (hasSeenIntro()) {
+      setRedirecting(true);
+      router.replace("/login");
+      return;
+    }
 
-  return <WelcomeCard opportunityCount={count ?? 0} />;
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { count } = await supabase
+          .from("opportunities")
+          .select("*", { count: "exact", head: true });
+        setOpportunityCount(count ?? 0);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
+
+  if (userLoading || redirecting || loading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
+
+  return <WelcomeCard opportunityCount={opportunityCount} />;
 }

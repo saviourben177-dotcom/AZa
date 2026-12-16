@@ -1,10 +1,7 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 export async function addUserSkill(skillId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -15,7 +12,7 @@ export async function addUserSkill(skillId: string) {
     .upsert({ user_id: user.id, skill_id: skillId }, { onConflict: "user_id,skill_id" });
 
   if (error) throw new Error(error.message);
-  revalidatePath("/growth");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 /**
@@ -65,7 +62,7 @@ async function recomputeSkillProgress(
  * now only moves when a specific, real resource is marked done.
  */
 export async function markResourceComplete(skillId: string, resourceId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -86,14 +83,13 @@ export async function markResourceComplete(skillId: string, resourceId: string) 
   if (error) throw new Error(error.message);
 
   const percent = await recomputeSkillProgress(supabase, user.id, skillId);
-  revalidatePath("/growth");
-  revalidatePath("/growth/courses");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
   return percent;
 }
 
 /** Undoes a completion — lets a user correct a mistaken mark-complete. */
 export async function markResourceIncomplete(skillId: string, resourceId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -107,18 +103,17 @@ export async function markResourceIncomplete(skillId: string, resourceId: string
   if (error) throw new Error(error.message);
 
   const percent = await recomputeSkillProgress(supabase, user.id, skillId);
-  revalidatePath("/growth");
-  revalidatePath("/growth/courses");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
   return percent;
 }
 
 export async function removeUserSkill(skillId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
   await supabase.from("user_skills").delete().eq("user_id", user.id).eq("skill_id", skillId);
-  revalidatePath("/growth");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }

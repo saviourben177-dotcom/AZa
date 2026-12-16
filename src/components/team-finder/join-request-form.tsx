@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { sendJoinRequest } from "@/lib/actions/team-finder";
 
 interface RoleOption {
@@ -17,10 +18,20 @@ export default function JoinRequestForm({
   ideaId: string;
   roles: RoleOption[];
 }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(formData: FormData) {
-    startTransition(() => sendJoinRequest(formData));
+    startTransition(async () => {
+      try {
+        await sendJoinRequest(formData);
+        router.push(`/businesses/team-finder/${ideaId}?requested=1`);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.message === "Not authenticated") {
+          router.push(`/login?next=/businesses/team-finder/${ideaId}`);
+        }
+      }
+    });
   }
 
   return (

@@ -1,17 +1,13 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
 export async function sendJoinRequest(formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const ideaId = formData.get("idea_id") as string;
-  if (!user) redirect(`/login?next=/businesses/team-finder/${ideaId}`);
+  if (!user) throw new Error("Not authenticated");
 
   const roleId = formData.get("role_id") as string;
   const experience = ((formData.get("experience") as string) || "").trim();
@@ -29,9 +25,8 @@ export async function sendJoinRequest(formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/businesses/team-finder/${ideaId}`);
-  revalidatePath("/businesses/team-finder/requests");
-  redirect(`/businesses/team-finder/${ideaId}?requested=1`);
+  // Caller is now responsible for refetching/updating local state and navigating
+  // to `/businesses/team-finder/${ideaId}?requested=1` after a successful mutation.
 }
 
 export async function respondToJoinRequest(
@@ -39,7 +34,7 @@ export async function respondToJoinRequest(
   ideaId: string,
   decision: "accepted" | "declined"
 ) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -75,12 +70,11 @@ export async function respondToJoinRequest(
     }
   }
 
-  revalidatePath("/businesses/team-finder/requests");
-  revalidatePath(`/businesses/team-finder/${ideaId}`);
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function sendMessage(joinRequestId: string, formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -97,5 +91,5 @@ export async function sendMessage(joinRequestId: string, formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/businesses/team-finder/messages/${joinRequestId}`);
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }

@@ -1,39 +1,56 @@
-import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { mapDbOpportunityToPrototype } from "@/lib/aza/mappers";
 import { FEATURED_OPPORTUNITIES } from "@/lib/aza/featured-opportunities";
+import type { Opportunity } from "@/lib/aza-data";
 import type { ApplicationStatus } from "@/lib/types";
+import { AppShell } from "@/components/aza/app-shell";
 import DiscoverClient from "./discover-client";
 
-export const dynamic = "force-dynamic";
+export default function DiscoverPage() {
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [initialOpportunities, setInitialOpportunities] = useState<Opportunity[]>([]);
+  const [featuredStatusMap, setFeaturedStatusMap] = useState<Record<string, ApplicationStatus>>({});
+  const [loading, setLoading] = useState(true);
 
-export const metadata: Metadata = {
-  title: "Discover opportunities — Aza",
-  description: "Browse verified grants, scholarships, fellowships, hackathons and internships.",
-};
+  useEffect(() => {
+    if (userLoading) return;
+    const supabase = createClient();
+    (async () => {
+      try {
+        const [{ data: dbOpps }, { data: featuredStatusRows }] = await Promise.all([
+          supabase
+            .from("opportunities")
+            .select("*")
+            .order("deadline", { ascending: true, nullsFirst: false })
+            .limit(50),
+          user
+            ? supabase.from("featured_opportunity_status").select("featured_id, status").eq("user_id", user.id)
+            : Promise.resolve({ data: null }),
+        ]);
 
-export default async function DiscoverPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+        setInitialOpportunities((dbOpps ?? []).map((o) => mapDbOpportunityToPrototype(o)));
 
-  const [{ data: dbOpps }, { data: featuredStatusRows }] = await Promise.all([
-    supabase
-      .from("opportunities")
-      .select("*")
-      .order("deadline", { ascending: true, nullsFirst: false })
-      .limit(50),
-    user
-      ? supabase.from("featured_opportunity_status").select("featured_id, status").eq("user_id", user.id)
-      : Promise.resolve({ data: null }),
-  ]);
+        const map: Record<string, ApplicationStatus> = {};
+        for (const row of featuredStatusRows ?? []) {
+          map[row.featured_id] = row.status;
+        }
+        setFeaturedStatusMap(map);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading]);
 
-  const initialOpportunities = (dbOpps ?? []).map((o) => mapDbOpportunityToPrototype(o));
-
-  const featuredStatusMap: Record<string, ApplicationStatus> = {};
-  for (const row of featuredStatusRows ?? []) {
-    featuredStatusMap[row.featured_id] = row.status;
+  if (userLoading || loading) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   }
 
   return (

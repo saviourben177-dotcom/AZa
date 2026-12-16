@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 const VALID_SKILL_LEVELS = ["beginner", "intermediate", "advanced"] as const;
 type SkillLevel = (typeof VALID_SKILL_LEVELS)[number];
@@ -23,7 +20,7 @@ export type CreateSkillResourceResult =
  * the primary defense.
  */
 export async function createSkillResource(formData: FormData): Promise<CreateSkillResourceResult> {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -65,14 +62,12 @@ export async function createSkillResource(formData: FormData): Promise<CreateSki
   });
 
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/growth/courses");
-  revalidatePath("/curator/courses");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
   return { ok: true };
 }
 
 export async function deleteSkillResource(id: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   await supabase.from("skill_resources").delete().eq("id", id);
-  revalidatePath("/growth/courses");
-  revalidatePath("/curator/courses");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }

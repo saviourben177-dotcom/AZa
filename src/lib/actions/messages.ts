@@ -1,8 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 /**
  * Finds the existing direct conversation with `otherUserId`, or creates
@@ -12,11 +8,11 @@ import { revalidatePath } from "next/cache";
  * `conversation_id` path, instead of building a second messaging system.
  */
 export async function startOrOpenConversation(otherUserId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/login?next=/u/${otherUserId}`);
+  if (!user) throw new Error(`Not authenticated; redirect to /login?next=/u/${otherUserId}`);
   if (user.id === otherUserId) throw new Error("You can't message yourself");
 
   // conversations stores the pair with the smaller uuid first
@@ -31,7 +27,7 @@ export async function startOrOpenConversation(otherUserId: string) {
     .eq("user_b_id", userBId)
     .maybeSingle();
 
-  if (existing) redirect(`/messages/${existing.id}`);
+  if (existing) return { conversationId: existing.id };
 
   const { data: created, error } = await supabase
     .from("conversations")
@@ -41,11 +37,11 @@ export async function startOrOpenConversation(otherUserId: string) {
 
   if (error || !created) throw new Error(error?.message ?? "Could not start conversation");
 
-  redirect(`/messages/${created.id}`);
+  return { conversationId: created.id };
 }
 
 export async function sendDirectMessage(conversationId: string, formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -62,5 +58,6 @@ export async function sendDirectMessage(conversationId: string, formData: FormDa
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/messages/${conversationId}`);
+  // revalidatePath(`/messages/${conversationId}`) removed — caller is responsible
+  // for refetching/updating its own local state after a successful send.
 }

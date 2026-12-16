@@ -1,4 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { Empty, Section } from "./kit";
 import { Tag } from "./ui";
 import { ReportActionButtons } from "./report-action-buttons";
@@ -15,27 +18,46 @@ type ReportRow = {
   reported_user: { full_name: string | null } | null;
 };
 
-export async function ReportsQueue() {
-  const supabase = await createClient();
-  const { data } = await (
-    supabase as unknown as {
-      from: (table: "reports") => {
-        select: (query: string) => {
-          eq: (col: string, val: string) => {
-            order: (column: string, options: { ascending: boolean }) => Promise<{ data: ReportRow[] | null }>;
-          };
-        };
-      };
-    }
-  )
-    .from("reports")
-    .select(
-      "id, content_type, content_preview, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(full_name), reported_user:profiles!reports_reported_user_id_fkey(full_name)"
-    )
-    .eq("status", "open")
-    .order("created_at", { ascending: false });
+export function ReportsQueue() {
+  const [reports, setReports] = useState<ReportRow[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const reports = data ?? [];
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await (
+          supabase as unknown as {
+            from: (table: "reports") => {
+              select: (query: string) => {
+                eq: (col: string, val: string) => {
+                  order: (column: string, options: { ascending: boolean }) => Promise<{ data: ReportRow[] | null }>;
+                };
+              };
+            };
+          }
+        )
+          .from("reports")
+          .select(
+            "id, content_type, content_preview, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(full_name), reported_user:profiles!reports_reported_user_id_fkey(full_name)"
+          )
+          .eq("status", "open")
+          .order("created_at", { ascending: false });
+
+        setReports(data ?? []);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <Section title="Reports" className="mt-10">
+        <div className="py-6 text-center text-sm text-muted-foreground">Loading…</div>
+      </Section>
+    );
+  }
 
   return (
     <Section title={`Reports (${reports.length})`} className="mt-10">

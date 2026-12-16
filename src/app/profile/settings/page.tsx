@@ -1,22 +1,41 @@
-import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import SettingsForm from "./settings-form";
 
-export const dynamic = "force-dynamic";
+export default function SettingsPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [isPublic, setIsPublic] = useState(true);
+  const [loading, setLoading] = useState(true);
 
-export default async function SettingsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/profile/settings");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("is_public")
+          .eq("id", user.id)
+          .single();
+        setIsPublic(profile?.is_public ?? true);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
 
-  if (!user) redirect("/login?next=/profile/settings");
+  if (userLoading || loading || !user) {
+    return <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>;
+  }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("is_public")
-    .eq("id", user.id)
-    .single();
-
-  return <SettingsForm initialIsPublic={profile?.is_public ?? true} />;
+  return <SettingsForm initialIsPublic={isPublic} />;
 }

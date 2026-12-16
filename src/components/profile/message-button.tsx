@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { startOrOpenConversation } from "@/lib/actions/messages";
 
 export default function MessageButton({ targetUserId }: { targetUserId: string }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -11,11 +13,12 @@ export default function MessageButton({ targetUserId }: { targetUserId: string }
     setError(null);
     startTransition(async () => {
       try {
-        await startOrOpenConversation(targetUserId);
+        const result = await startOrOpenConversation(targetUserId);
+        router.push(`/messages/${result.conversationId}`);
       } catch (err) {
-        // redirect() throws a special error that Next handles itself; rethrow it.
-        if (err && typeof err === "object" && "digest" in err && String((err as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT")) {
-          throw err;
+        if (err instanceof Error && err.message.startsWith("Not authenticated")) {
+          router.push(`/login?next=/u/${targetUserId}`);
+          return;
         }
         setError("Couldn't open the conversation. Please try again.");
       }

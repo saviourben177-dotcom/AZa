@@ -1,12 +1,8 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-import { extractCredentialFromImage } from "@/lib/groq";
+import { createClient } from "@/lib/supabase/client";
 import type { CvDocumentType, CvDocument, CvDocumentStatus, ExtractedCredentialData } from "@/lib/cv-types";
 
 async function requireUser() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -60,20 +56,26 @@ export async function uploadAndExtractDocument(formData: FormData) {
         error_message: "PDF OCR is not supported yet — please add the details manually below, or re-upload as a photo/image of the document.",
       })
       .eq("id", docRow.id);
-    revalidatePath("/profile/cv");
+    // revalidatePath("/profile/cv") removed — no server cache in a static export.
     return;
   }
 
   try {
     const buffer = await file.arrayBuffer();
-    const base64 = Buffer.from(buffer).toString("base64");
+    const base64 = btoa(Array.from(new Uint8Array(buffer), (b) => String.fromCharCode(b)).join(""));
     const dataUrl = `data:${file.type};base64,${base64}`;
 
-    const extracted = await extractCredentialFromImage(dataUrl, docType);
+    const { data: fnData, error: fnError } = await supabase.functions.invoke("ai-assistant", {
+      body: {
+        action: "extractCredentialFromImage",
+        payload: { imageDataUrl: dataUrl, docType },
+      },
+    });
+    if (fnError) throw new Error(fnError.message);
 
     await supabase
       .from("cv_documents")
-      .update({ status: "processed", extracted_data: extracted })
+      .update({ status: "processed", extracted_data: fnData })
       .eq("id", docRow.id);
   } catch (err) {
     await supabase
@@ -85,7 +87,8 @@ export async function uploadAndExtractDocument(formData: FormData) {
       .eq("id", docRow.id);
   }
 
-  revalidatePath("/profile/cv");
+  // revalidatePath("/profile/cv") removed — no server cache in a static export.
+  // Caller is responsible for refetching/updating its own local state after this resolves.
 }
 
 export async function listCvDocuments(): Promise<CvDocument[]> {
@@ -113,7 +116,7 @@ export async function deleteCvDocument(documentId: string, storagePath: string) 
   const { supabase, user } = await requireUser();
   await supabase.storage.from("user-documents").remove([storagePath]);
   await supabase.from("cv_documents").delete().eq("id", documentId).eq("user_id", user.id);
-  revalidatePath("/profile/cv");
+  // revalidatePath("/profile/cv") removed — no server cache in a static export.
 }
 
 /** Sets the uploaded passport image as the CV's profile photo. */
@@ -124,7 +127,7 @@ export async function setCvPhotoFromDocument(storagePath: string) {
     .update({ photo_storage_path: storagePath })
     .eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // revalidatePath("/profile/cv") removed — no server cache in a static export.
 }
 
 /** Generates a short-lived signed URL so the private bucket image can be displayed/downloaded. */

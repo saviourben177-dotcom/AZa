@@ -1,8 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import type { OpportunityCategory } from "@/lib/types";
 
 const VALID_EMPLOYMENT_STATUSES = ["student", "employed", "self_employed", "unemployed", "freelancer", "other"] as const;
@@ -43,11 +39,11 @@ function parsePaid(formData: FormData): boolean | null {
 }
 
 export async function createOpportunity(formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) throw new Error("Not authenticated");
 
   const tags = (formData.get("tags") as string)
     .split(",")
@@ -86,13 +82,13 @@ export async function createOpportunity(formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/");
-  revalidatePath("/curator");
-  redirect("/curator");
+  // revalidatePath("/") and revalidatePath("/curator") removed — caller is
+  // responsible for refetching/updating its own local state and navigating
+  // to /curator after a successful create.
 }
 
 export async function updateOpportunity(id: string, formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
 
   const tags = (formData.get("tags") as string)
     .split(",")
@@ -134,16 +130,17 @@ export async function updateOpportunity(id: string, formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/");
-  revalidatePath("/curator");
-  revalidatePath(`/opportunities/${id}`);
-  redirect("/curator");
+  // revalidatePath("/"), revalidatePath("/curator") and
+  // revalidatePath(`/opportunities/${id}`) removed — caller is responsible
+  // for refetching/updating its own local state and navigating to /curator
+  // after a successful update.
 }
 
 export async function deleteOpportunity(id: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const { error } = await supabase.from("opportunities").delete().eq("id", id);
   if (error) throw new Error(error.message);
-  revalidatePath("/");
-  revalidatePath("/curator");
+  // revalidatePath("/") and revalidatePath("/curator") removed — caller is
+  // responsible for refetching/updating its own local state after a
+  // successful delete.
 }

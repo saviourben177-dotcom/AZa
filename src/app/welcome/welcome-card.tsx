@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Briefcase, BookOpen, GraduationCap, Trophy, Users } from "lucide-react";
 import { completeIntro, completeIntroAndSignUp } from "./actions";
 
@@ -21,10 +22,11 @@ export default function WelcomeCard({ opportunityCount: _opportunityCount }: { o
   // for a future "N opportunities waiting" variant, but the reference
   // design doesn't use it — intentionally unused here rather than
   // wired to copy that would be misleading either way.
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   function handleGetStarted() {
-    startTransition(() => completeIntroAndSignUp());
+    startTransition(() => completeIntroAndSignUp(router));
   }
 
   return (
@@ -81,7 +83,7 @@ export default function WelcomeCard({ opportunityCount: _opportunityCount }: { o
         </button>
         <button
           disabled={isPending}
-          onClick={() => startTransition(() => completeIntro())}
+          onClick={() => startTransition(() => completeIntro(router))}
           className="mt-3 block w-full text-center text-sm font-medium text-muted-foreground"
         >
           Skip for now

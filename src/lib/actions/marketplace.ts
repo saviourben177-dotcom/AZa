@@ -1,17 +1,13 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import type { MarketplaceListingType } from "@/lib/types";
 import { COMMON_CODES } from "@/lib/currencies";
 
 export async function createListing(formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/businesses/marketplace");
+  if (!user) throw new Error("Not authenticated");
 
   const priceAmount = formData.get("price_amount") as string;
   const priceKobo = priceAmount ? Math.round(parseFloat(priceAmount) * 100) : null;
@@ -45,22 +41,22 @@ export async function createListing(formData: FormData) {
   });
 
   if (error) throw new Error(error.message);
-  revalidatePath("/businesses/marketplace");
-  redirect("/businesses/marketplace");
+  // Caller is responsible for refetching/updating its own local state after this,
+  // and for navigating to /businesses/marketplace on success.
 }
 
 export async function updateListingStatus(id: string, status: "active" | "sold" | "closed") {
-  const supabase = await createClient();
+  const supabase = createClient();
   const { error } = await supabase
     .from("marketplace_listings")
     .update({ status, updated_at: new Date().toISOString() })
     .eq("id", id);
   if (error) throw new Error(error.message);
-  revalidatePath("/businesses/marketplace");
+  // Caller is responsible for refetching/updating its own local state after this.
 }
 
 export async function deleteListing(id: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   await supabase.from("marketplace_listings").delete().eq("id", id);
-  revalidatePath("/businesses/marketplace");
+  // Caller is responsible for refetching/updating its own local state after this.
 }

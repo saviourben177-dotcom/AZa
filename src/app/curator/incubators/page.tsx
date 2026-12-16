@@ -1,12 +1,33 @@
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import IncubatorForm from "@/components/curator/incubator-form";
 import DeleteIncubatorButton from "@/components/curator/delete-incubator-button";
 
-export const dynamic = "force-dynamic";
+export default function CuratorIncubatorsPage() {
+  const [incubators, setIncubators] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function CuratorIncubatorsPage() {
-  const supabase = await createClient();
-  const { data: incubators } = await supabase.from("incubators").select("*").order("deadline", { ascending: true, nullsFirst: false });
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase.from("incubators").select("*").order("deadline", { ascending: true, nullsFirst: false });
+        setIncubators(data);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <p className="text-[13px] text-ink/50">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div>

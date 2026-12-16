@@ -1,11 +1,41 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 
-export const dynamic = "force-dynamic";
+type BusinessTool = {
+  id: string;
+  title: string;
+  description: string | null;
+  url: string;
+  tool_type: string;
+  created_at: string;
+};
 
-export default async function BusinessToolsPage() {
-  const supabase = await createClient();
-  const { data: tools } = await supabase.from("business_tools").select("*").order("created_at", { ascending: false });
+export default function BusinessToolsPage() {
+  const [tools, setTools] = useState<BusinessTool[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase.from("business_tools").select("*").order("created_at", { ascending: false });
+        setTools(data);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="px-5 pt-7 text-center">
+        <p className="mt-10 text-[13px] text-ink/55">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="px-5 pt-7">

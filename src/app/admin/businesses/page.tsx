@@ -8,20 +8,78 @@
 // Editor import doesn't give you. Use whichever is faster for the task at
 // hand — both write to the same table under the same RLS.
 
-import { createClient } from "@/lib/supabase/server";
-import { getEditorialProfileId } from "@/lib/actions/admin/require-admin";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { BusinessForm } from "./business-form";
 import { BusinessImportForm } from "./business-import-form";
 
-export default async function AdminBusinessesPage() {
-  const supabase = await createClient();
-  const editorialId = await getEditorialProfileId();
+type Business = {
+  id: string;
+  name: string;
+  category: string | null;
+  state: string | null;
+  curator_verified: boolean | null;
+};
 
-  const { data: businesses } = await supabase
-    .from("businesses")
-    .select("id, name, category, state, curator_verified")
-    .order("created_at", { ascending: false })
-    .limit(100);
+export default function AdminBusinessesPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [editorialId, setEditorialId] = useState<string>("");
+  const [businesses, setBusinesses] = useState<Business[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+
+        if (profileError || !profile || profile.role !== "admin") {
+          router.replace("/");
+          return;
+        }
+
+        const { data: editorialProfile, error: editorialError } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("role", "editorial")
+          .single();
+
+        if (editorialError || !editorialProfile) {
+          throw new Error(
+            "No profile with role='editorial' found. The @Aza identity is expected to exist — check profiles table."
+          );
+        }
+        setEditorialId(editorialProfile.id);
+
+        const { data: businessesData } = await supabase
+          .from("businesses")
+          .select("id, name, category, state, curator_verified")
+          .order("created_at", { ascending: false })
+          .limit(100);
+        setBusinesses(businessesData);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
+
+  if (userLoading || loading) {
+    return <div className="p-8 text-sm text-neutral-400">Loading…</div>;
+  }
 
   return (
     <div className="space-y-8">

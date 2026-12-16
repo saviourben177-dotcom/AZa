@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { askGrowthAssistant } from "@/lib/groq";
+import { createClient } from "@/lib/supabase/client";
 import { isOpenOpportunity } from "@/lib/opportunity-deadline";
 
 // Common English/Nigerian-context stopwords that add noise to keyword search without adding
@@ -28,7 +25,7 @@ export async function askGrowthHub(question: string): Promise<{ answer: string; 
   if (trimmed.length === 0) throw new Error("Question cannot be empty");
   if (trimmed.length > 300) throw new Error("Question is too long");
 
-  const supabase = await createClient();
+  const supabase = createClient();
   const terms = extractSearchTerms(trimmed);
 
   // Best-effort — this function has never required a logged-in user, so an
@@ -112,23 +109,32 @@ export async function askGrowthHub(question: string): Promise<{ answer: string; 
     .slice(0, 6)
     .map((x) => x.i);
 
-  const result = await askGrowthAssistant(trimmed, {
-    opportunities: rankedOpportunities.map((o) => ({
-      id: o.id,
-      title: o.title,
-      org: o.org,
-      category: o.category,
-      deadline: o.deadline,
-    })),
-    resources: rankedResources.map((r) => ({
-      id: r.id,
-      title: r.title,
-      provider: r.provider,
-      skill: (r.skills as unknown as { name: string } | null)?.name ?? "General",
-    })),
-    ideas: rankedIdeas.map((i) => ({ id: i.id, title: i.title, description: i.description })),
-    region: profileRegion,
+  const { data: fnData, error: fnError } = await supabase.functions.invoke("ai-assistant", {
+    body: {
+      action: "askGrowthAssistant",
+      payload: {
+        question: trimmed,
+        context: {
+          opportunities: rankedOpportunities.map((o) => ({
+            id: o.id,
+            title: o.title,
+            org: o.org,
+            category: o.category,
+            deadline: o.deadline,
+          })),
+          resources: rankedResources.map((r) => ({
+            id: r.id,
+            title: r.title,
+            provider: r.provider,
+            skill: (r.skills as unknown as { name: string } | null)?.name ?? "General",
+          })),
+          ideas: rankedIdeas.map((i) => ({ id: i.id, title: i.title, description: i.description })),
+          region: profileRegion,
+        },
+      },
+    },
   });
+  if (fnError) throw new Error(fnError.message);
 
-  return result;
+  return fnData as { answer: string; hasResults: boolean };
 }

@@ -1,17 +1,13 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Users } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn, Empty } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
-
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Team Finder — Aza",
-  description: "Find founders looking for teammates, or recruit for your own idea.",
-};
 
 const ROLE_FILTERS = ["All", "Developer", "Designer", "Marketing", "AI/ML", "Finance"];
 
@@ -21,28 +17,54 @@ interface IdeaRole {
   slots_filled: number;
 }
 
-export default async function TeamFinderPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ role?: string }>;
-}) {
-  const { role } = await searchParams;
-  const supabase = await createClient();
+interface Idea {
+  id: string;
+  title: string;
+  category: string | null;
+  created_at: string;
+  idea_roles: IdeaRole[];
+}
 
-  const { data: ideasRaw } = await supabase
-    .from("ideas")
-    .select("id, title, category, created_at, idea_roles(role_name, slots_needed, slots_filled)")
-    .eq("looking_for_collaborators", true)
-    .eq("visibility", "public")
-    .order("created_at", { ascending: false })
-    .limit(50);
+export default function TeamFinderPage() {
+  const searchParams = useSearchParams();
+  const role = searchParams.get("role") ?? undefined;
+  const [ideas, setIdeas] = useState<Idea[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  let ideas = ideasRaw ?? [];
-  if (role && role !== "All") {
-    ideas = ideas.filter((idea) =>
-      ((idea.idea_roles as unknown as IdeaRole[]) ?? []).some((r) =>
-        r.role_name.toLowerCase().includes(role.toLowerCase())
-      )
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: ideasRaw } = await supabase
+          .from("ideas")
+          .select("id, title, category, created_at, idea_roles(role_name, slots_needed, slots_filled)")
+          .eq("looking_for_collaborators", true)
+          .eq("visibility", "public")
+          .order("created_at", { ascending: false })
+          .limit(50);
+
+        let filtered = (ideasRaw ?? []) as unknown as Idea[];
+        if (role && role !== "All") {
+          filtered = filtered.filter((idea) =>
+            (idea.idea_roles ?? []).some((r) =>
+              r.role_name.toLowerCase().includes(role.toLowerCase())
+            )
+          );
+        }
+        setIdeas(filtered);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [role]);
+
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="px-5 pt-16 text-center">
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        </div>
+      </AppShell>
     );
   }
 
@@ -93,7 +115,7 @@ export default async function TeamFinderPage({
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {ideas.map((idea) => {
-            const roles = (idea.idea_roles as unknown as IdeaRole[]) ?? [];
+            const roles = idea.idea_roles ?? [];
             const openRoles = roles.filter((r) => r.slots_filled < r.slots_needed);
             const totalMembersNeeded = roles.reduce((sum, r) => sum + r.slots_needed, 0);
             return (

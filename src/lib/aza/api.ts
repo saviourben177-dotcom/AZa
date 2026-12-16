@@ -73,12 +73,14 @@ export const api = {
   },
 
   deleteAccount: async () => {
-    try {
-      await fetch("/api/account/delete", { method: "POST" });
-    } catch {
-      // ignore
-    }
     const supabase = createClient();
+    try {
+      await supabase.functions.invoke("account-delete", { method: "POST" });
+    } catch {
+      // ignore — same best-effort behavior as before (the old route's
+      // response was never awaited for its result either; sign-out below
+      // ends the session locally regardless)
+    }
     await releaseCurrentPushToken();
     await supabase.auth.signOut();
     return true;

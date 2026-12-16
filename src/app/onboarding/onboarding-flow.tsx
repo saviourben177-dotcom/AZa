@@ -95,16 +95,32 @@ export default function OnboardingFlow({ initialFullName }: { initialFullName: s
 
   async function skipAll() {
     setSaving(true);
-    await skipOnboarding();
-    router.push("/");
-    router.refresh();
+    try {
+      await skipOnboarding();
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      if (err instanceof Error && err.message === "Not authenticated") {
+        router.push("/login?next=/onboarding");
+        return;
+      }
+      setSaving(false);
+    }
   }
 
   async function finish() {
     setSaving(true);
-    await saveOnboarding(data);
-    router.push("/");
-    router.refresh();
+    try {
+      await saveOnboarding(data);
+      router.push("/");
+      router.refresh();
+    } catch (err) {
+      if (err instanceof Error && err.message === "Not authenticated") {
+        router.push("/login?next=/onboarding");
+        return;
+      }
+      setSaving(false);
+    }
   }
 
   function toggleStatusValue(value: EmploymentStatusOption) {

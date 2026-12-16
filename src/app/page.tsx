@@ -1,6 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { ArrowRight, GraduationCap, Briefcase, Code2, Trophy, Search } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
@@ -9,12 +11,11 @@ import { OpportunityCard, Deadline, Tag } from "@/components/aza/ui";
 import GettingStartedCard from "@/components/aza/getting-started-card";
 import CoreStreakBadge from "@/components/aza/core-streak-badge";
 import AppGuideGate from "@/components/app-guide/app-guide-gate";
-import { createClient } from "@/lib/supabase/server";
-import { INTRO_COOKIE } from "@/lib/intro/cookie";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
+import { hasSeenIntro } from "@/lib/intro/storage";
 import { mapDbOpportunityToPrototype, mapDbIdeaToPrototype } from "@/lib/aza/mappers";
-import { getGettingStartedState } from "@/lib/aza/getting-started";
-
-export const dynamic = "force-dynamic";
+import { getGettingStartedState, type GettingStartedState } from "@/lib/aza/getting-started";
 
 // Fixed four categories shown on the homepage. If your /discover page
 // filters by different category values, update the `category` strings
@@ -26,117 +27,158 @@ const CATEGORIES = [
   { label: "Competitions", category: "competition", icon: Trophy },
 ];
 
-export default async function HomePage() {
-  const supabase = await createClient();
+type Streak = { currentStreakDays: number; lastActivityKind: string | null; atRisk: boolean };
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export default function HomePage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
 
-  if (!user) {
-    const cookieStore = await cookies();
-    const hasSeenIntro = cookieStore.get(INTRO_COOKIE)?.value === "1";
-    if (!hasSeenIntro) {
-      redirect("/welcome");
+  const [loading, setLoading] = useState(true);
+  const [redirecting, setRedirecting] = useState(false);
+  const [showAppGuide, setShowAppGuide] = useState(false);
+  const [oppList, setOppList] = useState<any[]>([]);
+  const [displayClosing, setDisplayClosing] = useState<any[]>([]);
+  const [ideaList, setIdeaList] = useState<any[]>([]);
+  const [gettingStarted, setGettingStarted] = useState<GettingStartedState | null>(null);
+  const [streak, setStreak] = useState<Streak | null>(null);
+
+  useEffect(() => {
+    if (userLoading) return;
+
+    if (!user) {
+      if (!hasSeenIntro()) {
+        setRedirecting(true);
+        router.replace("/welcome");
+        return;
+      }
     }
-  }
 
-  // Real gate: only a signed-in user whose own profile row says they
-  // haven't seen the guide gets it. Guests (no profile row yet) never
-  // see it here — it's shown after they actually have an account.
-  let showAppGuide = false;
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("has_seen_app_guide")
-      .eq("id", user.id)
-      .maybeSingle();
-    showAppGuide = profile?.has_seen_app_guide === false;
-  }
+    const supabase = createClient();
 
-  // public_profiles is a view with no declared foreign key back to
-  // ideas.user_id, so PostgREST can't resolve it as an embed — embedding
-  // it (public_profiles(...)) fails the whole query. Fetch separately.
-  const [{ data: dbOpps }, { data: dbIdeas }] = await Promise.all([
-    supabase
-      .from("opportunities")
-      .select("*")
-      .order("deadline", { ascending: true, nullsFirst: false })
-      .limit(20),
-    supabase
-      .from("ideas")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(6),
-  ]);
+    (async () => {
+      try {
+        // Real gate: only a signed-in user whose own profile row says they
+        // haven't seen the guide gets it. Guests (no profile row yet) never
+        // see it here — it's shown after they actually have an account.
+        let appGuide = false;
+        if (user) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("has_seen_app_guide")
+            .eq("id", user.id)
+            .maybeSingle();
+          appGuide = profile?.has_seen_app_guide === false;
+        }
+        setShowAppGuide(appGuide);
 
-  const ideaIds = (dbIdeas ?? []).map((i) => i.id);
-  const ideaAuthorIds = Array.from(new Set((dbIdeas ?? []).map((i) => i.user_id).filter(Boolean)));
-  let ideaProfileMap = new Map<string, { full_name: string | null; avatar_url: string | null }>();
-  if (ideaAuthorIds.length > 0) {
-    const { data: profiles } = await supabase
-      .from("public_profiles")
-      .select("id, full_name, avatar_url")
-      .in("id", ideaAuthorIds);
-    ideaProfileMap = new Map((profiles ?? []).map((p) => [p.id as string, { full_name: p.full_name, avatar_url: p.avatar_url }]));
-  }
+        // public_profiles is a view with no declared foreign key back to
+        // ideas.user_id, so PostgREST can't resolve it as an embed — embedding
+        // it (public_profiles(...)) fails the whole query. Fetch separately.
+        const [{ data: dbOpps }, { data: dbIdeas }] = await Promise.all([
+          supabase
+            .from("opportunities")
+            .select("*")
+            .order("deadline", { ascending: true, nullsFirst: false })
+            .limit(20),
+          supabase
+            .from("ideas")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(6),
+        ]);
 
-  const [upvotesResult, ideaSavesResult, opportunitySavesResult] = await Promise.all([
-    user && ideaIds.length > 0
-      ? supabase.from("idea_upvotes").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
-      : Promise.resolve({ data: null }),
-    user && ideaIds.length > 0
-      ? supabase.from("saved_ideas").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
-      : Promise.resolve({ data: null }),
-    user && (dbOpps ?? []).length > 0
-      ? supabase.from("saved_opportunities").select("opportunity_id").eq("user_id", user.id).in("opportunity_id", (dbOpps ?? []).map((o) => o.id))
-      : Promise.resolve({ data: null }),
-  ]);
-  const upvotedIdeaIds = new Set((upvotesResult.data ?? []).map((row) => row.idea_id));
-  const savedIdeaIds = new Set((ideaSavesResult.data ?? []).map((row) => row.idea_id));
-  const savedOpportunityIds = new Set((opportunitySavesResult.data ?? []).map((row) => row.opportunity_id));
+        const ideaIds = (dbIdeas ?? []).map((i: any) => i.id);
+        const ideaAuthorIds = Array.from(new Set((dbIdeas ?? []).map((i: any) => i.user_id).filter(Boolean)));
+        let ideaProfileMap = new Map<string, { full_name: string | null; avatar_url: string | null }>();
+        if (ideaAuthorIds.length > 0) {
+          const { data: profiles } = await supabase
+            .from("public_profiles")
+            .select("id, full_name, avatar_url")
+            .in("id", ideaAuthorIds as string[]);
+          ideaProfileMap = new Map(
+            (profiles ?? []).map((p: any) => [p.id as string, { full_name: p.full_name, avatar_url: p.avatar_url }])
+          );
+        }
 
-  // No mock fallback: an empty real result is a genuine "nothing here
-  // yet" state, not a reason to show unrelated demo content as if it
-  // were real.
-  const oppList = (dbOpps ?? []).map((o) => mapDbOpportunityToPrototype(o, savedOpportunityIds.has(o.id)));
-  const closing = oppList.filter((o) => o.daysLeft !== null && o.daysLeft <= 10);
-  const displayClosing = closing.length > 0 ? closing : oppList.slice(0, 6);
+        const [upvotesResult, ideaSavesResult, opportunitySavesResult] = await Promise.all([
+          user && ideaIds.length > 0
+            ? supabase.from("idea_upvotes").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
+            : Promise.resolve({ data: null }),
+          user && ideaIds.length > 0
+            ? supabase.from("saved_ideas").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
+            : Promise.resolve({ data: null }),
+          user && (dbOpps ?? []).length > 0
+            ? supabase
+                .from("saved_opportunities")
+                .select("opportunity_id")
+                .eq("user_id", user.id)
+                .in("opportunity_id", (dbOpps ?? []).map((o: any) => o.id))
+            : Promise.resolve({ data: null }),
+        ]);
+        const upvotedIdeaIds = new Set((upvotesResult.data ?? []).map((row: any) => row.idea_id));
+        const savedIdeaIds = new Set((ideaSavesResult.data ?? []).map((row: any) => row.idea_id));
+        const savedOpportunityIds = new Set(
+          (opportunitySavesResult.data ?? []).map((row: any) => row.opportunity_id)
+        );
 
-  const ideaList = (dbIdeas ?? []).map((i) =>
-    mapDbIdeaToPrototype({
-      ...i,
-      public_profiles: ideaProfileMap.get(i.user_id),
-      is_upvoted: upvotedIdeaIds.has(i.id),
-      is_saved: savedIdeaIds.has(i.id),
-    })
-  );
+        // No mock fallback: an empty real result is a genuine "nothing here
+        // yet" state, not a reason to show unrelated demo content as if it
+        // were real.
+        const mappedOpps = (dbOpps ?? []).map((o: any) => mapDbOpportunityToPrototype(o, savedOpportunityIds.has(o.id)));
+        const closing = mappedOpps.filter((o: any) => o.daysLeft !== null && o.daysLeft <= 10);
+        setOppList(mappedOpps);
+        setDisplayClosing(closing.length > 0 ? closing : mappedOpps.slice(0, 6));
 
-  const gettingStarted = user ? await getGettingStartedState(supabase, user.id) : null;
+        const mappedIdeas = (dbIdeas ?? []).map((i: any) =>
+          mapDbIdeaToPrototype({
+            ...i,
+            public_profiles: ideaProfileMap.get(i.user_id),
+            is_upvoted: upvotedIdeaIds.has(i.id),
+            is_saved: savedIdeaIds.has(i.id),
+          })
+        );
+        setIdeaList(mappedIdeas);
 
-  let streak: { currentStreakDays: number; lastActivityKind: string | null; atRisk: boolean } | null = null;
-  if (user) {
-    const { data: streakRow } = await supabase
-      .from("user_core_streaks")
-      .select("current_streak_days, streak_last_counted_date, last_activity_kind")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (streakRow) {
-      // UTC "today" vs the row's last counted day — mirrors the at-risk
-      // window send_skill_streak_risk_notifications checks server-side:
-      // last counted yesterday, nothing yet today, so it lapses at UTC
-      // midnight unless a qualifying action happens today.
-      const todayUtc = new Date().toISOString().slice(0, 10);
-      const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      const atRisk =
-        streakRow.streak_last_counted_date === yesterdayUtc &&
-        streakRow.streak_last_counted_date !== todayUtc;
-      streak = {
-        currentStreakDays: streakRow.current_streak_days,
-        lastActivityKind: streakRow.last_activity_kind,
-        atRisk,
-      };
-    }
+        if (user) {
+          const gs = await getGettingStartedState(supabase, user.id);
+          setGettingStarted(gs);
+
+          const { data: streakRow } = await supabase
+            .from("user_core_streaks")
+            .select("current_streak_days, streak_last_counted_date, last_activity_kind")
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (streakRow) {
+            // UTC "today" vs the row's last counted day — mirrors the at-risk
+            // window send_skill_streak_risk_notifications checks server-side:
+            // last counted yesterday, nothing yet today, so it lapses at UTC
+            // midnight unless a qualifying action happens today.
+            const todayUtc = new Date().toISOString().slice(0, 10);
+            const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+            const atRisk =
+              streakRow.streak_last_counted_date === yesterdayUtc &&
+              streakRow.streak_last_counted_date !== todayUtc;
+            setStreak({
+              currentStreakDays: streakRow.current_streak_days,
+              lastActivityKind: streakRow.last_activity_kind,
+              atRisk,
+            });
+          }
+        }
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
+
+  if (userLoading || redirecting || loading) {
+    return (
+      <AppShell>
+        <div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">
+          Loading…
+        </div>
+      </AppShell>
+    );
   }
 
   return (
@@ -172,7 +214,7 @@ export default async function HomePage() {
           </div>
         ) : (
           <div className="-mx-4 mb-10 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-3 md:overflow-visible md:px-0 lg:grid-cols-3">
-            {displayClosing.map((o) => (
+            {displayClosing.map((o: any) => (
               <Link
                 key={o.id}
                 href={`/opportunities/${o.id}`}
@@ -222,7 +264,7 @@ export default async function HomePage() {
         </div>
       ) : (
         <div className="mb-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {oppList.slice(0, 3).map((o) => (
+          {oppList.slice(0, 3).map((o: any) => (
             <OpportunityCard key={o.id} o={o} />
           ))}
         </div>
@@ -233,7 +275,7 @@ export default async function HomePage() {
         <Empty title="No ideas posted yet" />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
-          {ideaList.slice(0, 3).map((i) => (
+          {ideaList.slice(0, 3).map((i: any) => (
             <IdeaCard key={i.id} idea={i} currentUserId={user?.id} />
           ))}
         </div>

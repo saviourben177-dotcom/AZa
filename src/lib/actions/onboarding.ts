@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { zoneForState, NIGERIA_STATE_NAMES } from "@/lib/nigeria-locations";
 import { COUNTRY_NAMES, type UserScope } from "@/lib/countries";
 
@@ -33,11 +30,11 @@ export interface OnboardingData {
 }
 
 export async function saveOnboarding(data: OnboardingData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/onboarding");
+  if (!user) throw new Error("Not authenticated");
 
   // Never spread scope/state/country straight onto the update — same
   // "don't trust arbitrary client text in a column other features rely
@@ -89,11 +86,11 @@ export async function saveOnboarding(data: OnboardingData) {
 }
 
 export async function skipOnboarding() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) throw new Error("Not authenticated");
 
   await supabase
     .from("profiles")

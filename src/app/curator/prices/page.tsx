@@ -1,17 +1,34 @@
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { minorToDisplay, PRODUCT_CATEGORY_LABELS } from "@/lib/types";
 import PriceForm from "@/components/curator/price-form";
 import DeletePriceButton from "@/components/curator/delete-price-button";
 
-export const dynamic = "force-dynamic";
+export default function CuratorPricesPage() {
+  const [prices, setPrices] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function CuratorPricesPage() {
-  const supabase = await createClient();
-  const { data: prices } = await supabase
-    .from("prices")
-    .select("*")
-    .order("category")
-    .order("product_name");
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase.from("prices").select("*").order("category").order("product_name");
+        setPrices(data);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <p className="text-[13px] text-ink/50">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div>

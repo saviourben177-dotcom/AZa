@@ -1,17 +1,60 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { relativeTime } from "@/lib/types";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn, Empty } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
 
-export const dynamic = "force-dynamic";
+type RequestRow = {
+  id: string;
+  idea_id: string;
+  status: "pending" | "accepted" | "declined";
+  message: string;
+  created_at: string;
+  responded_at: string | null;
+  idea_roles: { role_name: string } | null;
+  ideas: { title: string; user_id: string } | null;
+};
 
-export default async function MyJoinRequestsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export default function MyJoinRequestsPage() {
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [requests, setRequests] = useState<RequestRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("join_requests")
+          .select("id, idea_id, status, message, created_at, responded_at, idea_roles(role_name), ideas(title, user_id)")
+          .eq("requester_id", user.id)
+          .order("created_at", { ascending: false });
+        setRequests((data ?? []) as unknown as RequestRow[]);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading]);
+
+  if (userLoading || loading) {
+    return (
+      <AppShell>
+        <div className="px-5 pt-16 text-center">
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        </div>
+      </AppShell>
+    );
+  }
 
   if (!user) {
     return (
@@ -25,23 +68,6 @@ export default async function MyJoinRequestsPage() {
       </AppShell>
     );
   }
-
-  const { data } = await supabase
-    .from("join_requests")
-    .select("id, idea_id, status, message, created_at, responded_at, idea_roles(role_name), ideas(title, user_id)")
-    .eq("requester_id", user.id)
-    .order("created_at", { ascending: false });
-
-  const requests = (data ?? []) as unknown as {
-    id: string;
-    idea_id: string;
-    status: "pending" | "accepted" | "declined";
-    message: string;
-    created_at: string;
-    responded_at: string | null;
-    idea_roles: { role_name: string } | null;
-    ideas: { title: string; user_id: string } | null;
-  }[];
 
   return (
     <AppShell>

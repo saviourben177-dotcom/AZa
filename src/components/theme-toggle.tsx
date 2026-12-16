@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { THEME_COOKIE, type Theme } from "@/lib/theme/cookie";
+import { setStoredTheme, type Theme } from "@/lib/theme/storage";
 
 export default function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("light");
@@ -15,7 +15,7 @@ export default function ThemeToggle() {
     const next: Theme = theme === "dark" ? "light" : "dark";
     setTheme(next);
     document.documentElement.setAttribute("data-theme", next);
-    document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; SameSite=Lax`;
+    setStoredTheme(next);
   }
 
   return (

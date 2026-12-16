@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -36,7 +33,7 @@ export async function createReport(input: {
   if (!input.contentId) throw new Error("This content is unavailable");
   if (input.details && input.details.length > 1000) throw new Error("Details are too long");
 
-  const supabase = await createClient();
+  const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Please log in to report content");
 
@@ -88,7 +85,7 @@ export async function createReport(input: {
 }
 
 export async function updateReportStatus(reportId: string, status: "reviewed" | "dismissed") {
-  const supabase = await createClient();
+  const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
@@ -98,5 +95,5 @@ export async function updateReportStatus(reportId: string, status: "reviewed" | 
     .update({ status })
     .eq("id", reportId);
   if (error) throw new Error(error.message);
-  revalidatePath("/curator/reports");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }

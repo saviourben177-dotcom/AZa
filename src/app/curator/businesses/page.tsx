@@ -1,15 +1,33 @@
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import BusinessForm from "@/components/curator/business-form";
 import DeleteBusinessButton from "@/components/curator/delete-business-button";
 
-export const dynamic = "force-dynamic";
+export default function CuratorBusinessesPage() {
+  const [businesses, setBusinesses] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function CuratorBusinessesPage() {
-  const supabase = await createClient();
-  const { data: businesses } = await supabase
-    .from("businesses")
-    .select("*")
-    .order("name");
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase.from("businesses").select("*").order("name");
+        setBusinesses(data);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <p className="text-[13px] text-ink/50">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div>

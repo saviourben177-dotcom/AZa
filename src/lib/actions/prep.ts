@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 interface GradedResult {
   score: number;
@@ -27,7 +24,7 @@ export async function gradePrepAttempt(
   questionIds: string[],
   answers: Record<string, number>
 ): Promise<GradedResult> {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -52,7 +49,8 @@ export async function gradePrepAttempt(
     correctByQuestionId[questionId] = entry.correct_option_index;
   }
 
-  revalidatePath("/growth/prep");
+  // revalidatePath("/growth/prep") removed — caller is responsible for
+  // refetching/updating its own local state after a successful submission.
 
   return {
     score: row.score,

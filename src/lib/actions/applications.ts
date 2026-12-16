@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 import type { ApplicationStatus } from "@/lib/types";
 
 const VALID_STATUSES: ApplicationStatus[] = ["saved", "applied", "interviewing", "rejected", "accepted"];
@@ -9,7 +6,7 @@ const VALID_STATUSES: ApplicationStatus[] = ["saved", "applied", "interviewing",
 export async function updateApplicationStatus(opportunityId: string, status: ApplicationStatus) {
   if (!VALID_STATUSES.includes(status)) throw new Error("Invalid status");
 
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -23,13 +20,11 @@ export async function updateApplicationStatus(opportunityId: string, status: App
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/profile");
-  revalidatePath("/profile");
-  revalidatePath("/growth");
+  // revalidatePath("/profile"), revalidatePath("/profile") (duplicate), revalidatePath("/growth") removed — caller refetches/updates local state after a successful mutation.
 }
 
 export async function markSavedOpportunitiesSeen() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

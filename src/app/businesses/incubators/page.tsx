@@ -1,35 +1,51 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
 import { incubators as mockIncubators } from "@/lib/aza-data";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 
-export const dynamic = "force-dynamic";
+export default function IncubatorsPage() {
+  const [list, setList] = useState(mockIncubators);
+  const [loading, setLoading] = useState(true);
 
-export const metadata: Metadata = {
-  title: "Incubators — Aza",
-  description: "Incubators and accelerators across Africa, with intake dates.",
-};
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: dbIncubators } = await supabase
+          .from("incubators")
+          .select("*")
+          .order("deadline", { ascending: true, nullsFirst: false });
 
-export default async function IncubatorsPage() {
-  const supabase = await createClient();
-  const { data: dbIncubators } = await supabase
-    .from("incubators")
-    .select("*")
-    .order("deadline", { ascending: true, nullsFirst: false });
+        const resolved =
+          dbIncubators && dbIncubators.length > 0
+            ? dbIncubators.map((i) => ({
+                id: i.id,
+                name: i.name,
+                mark: i.name.slice(0, 2).toUpperCase(),
+                location: i.location ?? "Lagos, Nigeria",
+                focus: i.focus_area ?? "Tech & General",
+                intake: i.deadline ? new Date(i.deadline).toLocaleDateString() : "Rolling",
+              }))
+            : mockIncubators;
+        setList(resolved);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
 
-  const list =
-    dbIncubators && dbIncubators.length > 0
-      ? dbIncubators.map((i) => ({
-          id: i.id,
-          name: i.name,
-          mark: i.name.slice(0, 2).toUpperCase(),
-          location: i.location ?? "Lagos, Nigeria",
-          focus: i.focus_area ?? "Tech & General",
-          intake: i.deadline ? new Date(i.deadline).toLocaleDateString() : "Rolling",
-        }))
-      : mockIncubators;
+  if (loading) {
+    return (
+      <AppShell>
+        <BackLink to="/businesses" label="Business" />
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

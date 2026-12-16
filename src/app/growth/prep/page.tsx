@@ -1,6 +1,10 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Sparkles } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
@@ -8,40 +12,60 @@ import CoinBadge from "@/components/aza/coin-badge";
 import { resolveFieldIcon } from "./field-icon";
 import { suggestGrowthDefaults } from "@/lib/growth-personalization";
 
-export const dynamic = "force-dynamic";
+export default function PrepPage() {
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [fields, setFields] = useState<any[] | null>(null);
+  const [questionCounts, setQuestionCounts] = useState(new Map<string, number>());
+  const [coinBalance, setCoinBalance] = useState(0);
+  const [suggestedSlug, setSuggestedSlug] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function PrepPage() {
-  const supabase = await createClient();
+  useEffect(() => {
+    if (userLoading) return;
+    const supabase = createClient();
+    (async () => {
+      try {
+        const [{ data: fieldsData }, countsResult, coinResult, profileResult] = await Promise.all([
+          supabase
+            .from("prep_fields")
+            .select("*")
+            .eq("is_published", true)
+            .order("sort_order"),
+          supabase.from("prep_questions_public").select("field_id"),
+          user ? supabase.from("user_coins").select("balance").eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
+          user
+            ? supabase
+                .from("profiles")
+                .select("field_of_interest, industry, business_description, freelance_skill, skilled_or_unskilled")
+                .eq("id", user.id)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
+        ]);
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+        setFields(fieldsData);
 
-  const [{ data: fields }, countsResult, coinResult, profileResult] = await Promise.all([
-    supabase
-      .from("prep_fields")
-      .select("*")
-      .eq("is_published", true)
-      .order("sort_order"),
-    supabase.from("prep_questions_public").select("field_id"),
-    user ? supabase.from("user_coins").select("balance").eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
-    user
-      ? supabase
-          .from("profiles")
-          .select("field_of_interest, industry, business_description, freelance_skill, skilled_or_unskilled")
-          .eq("id", user.id)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-  ]);
+        const counts = new Map<string, number>();
+        for (const row of countsResult.data ?? []) {
+          if (!row.field_id) continue; // the view's field_id is nullable by type, though never actually null in practice
+          counts.set(row.field_id, (counts.get(row.field_id) ?? 0) + 1);
+        }
+        setQuestionCounts(counts);
 
-  const questionCounts = new Map<string, number>();
-  for (const row of countsResult.data ?? []) {
-    if (!row.field_id) continue; // the view's field_id is nullable by type, though never actually null in practice
-    questionCounts.set(row.field_id, (questionCounts.get(row.field_id) ?? 0) + 1);
+        setCoinBalance(coinResult.data?.balance ?? 0);
+        setSuggestedSlug(suggestGrowthDefaults(profileResult.data).prepFieldSlug);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading]);
+
+  if (userLoading || loading) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   }
-
-  const coinBalance = coinResult.data?.balance ?? 0;
-  const suggestedSlug = suggestGrowthDefaults(profileResult.data).prepFieldSlug;
 
   return (
     <AppShell>

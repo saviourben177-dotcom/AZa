@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { completeIntro, completeIntroAndSignUp, completeIntroAndLogIn } from "./actions";
 
 interface Step {
@@ -16,6 +17,7 @@ const STEPS: Step[] = [
 ];
 
 export default function WelcomeFlow() {
+  const router = useRouter();
   const [index, setIndex] = useState(0);
   const [isPending, startTransition] = useTransition();
 
@@ -23,7 +25,7 @@ export default function WelcomeFlow() {
   const step = STEPS[index];
 
   function skip() {
-    startTransition(() => completeIntro());
+    startTransition(() => completeIntro(router));
   }
 
   function goNext() {
@@ -36,11 +38,11 @@ export default function WelcomeFlow() {
   }
 
   function getStarted() {
-    startTransition(() => completeIntroAndSignUp());
+    startTransition(() => completeIntroAndSignUp(router));
   }
 
   function goToLogin() {
-    startTransition(() => completeIntroAndLogIn());
+    startTransition(() => completeIntroAndLogIn(router));
   }
 
   return (

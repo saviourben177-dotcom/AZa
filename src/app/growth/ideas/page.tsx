@@ -1,66 +1,81 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PenLine } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { mapDbIdeaToPrototype } from "@/lib/aza/mappers";
+import type { Idea } from "@/lib/aza-data";
 
-export const dynamic = "force-dynamic";
+export default function IdeasFeedPage() {
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [list, setList] = useState<Idea[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export const metadata: Metadata = {
-  title: "Ideas feed — Aza Growth",
-  description:
-    "Founders share what they're building and what they need: co-founders, feedback, testers.",
-};
+  useEffect(() => {
+    if (userLoading) return;
+    const supabase = createClient();
+    (async () => {
+      try {
+        // public_profiles is a view with no declared foreign key back to
+        // ideas.user_id, so PostgREST can't resolve it as an embed — embedding
+        // it (public_profiles(...)) fails the whole query. Fetch ideas and
+        // author profiles as separate queries and join them in JS instead.
+        const { data: dbIdeas } = await supabase
+          .from("ideas")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(50);
 
-export default async function IdeasFeedPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+        const ideaIds = (dbIdeas ?? []).map((i) => i.id);
+        const authorIds = Array.from(new Set((dbIdeas ?? []).map((i) => i.user_id).filter(Boolean)));
 
-  // public_profiles is a view with no declared foreign key back to
-  // ideas.user_id, so PostgREST can't resolve it as an embed — embedding
-  // it (public_profiles(...)) fails the whole query. Fetch ideas and
-  // author profiles as separate queries and join them in JS instead.
-  const { data: dbIdeas } = await supabase
-    .from("ideas")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(50);
+        const [profilesResult, upvotesResult, savesResult] = await Promise.all([
+          authorIds.length > 0
+            ? supabase.from("public_profiles").select("id, full_name, avatar_url").in("id", authorIds)
+            : Promise.resolve({ data: null }),
+          user && ideaIds.length > 0
+            ? supabase.from("idea_upvotes").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
+            : Promise.resolve({ data: null }),
+          user && ideaIds.length > 0
+            ? supabase.from("saved_ideas").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
+            : Promise.resolve({ data: null }),
+        ]);
 
-  const ideaIds = (dbIdeas ?? []).map((i) => i.id);
-  const authorIds = Array.from(new Set((dbIdeas ?? []).map((i) => i.user_id).filter(Boolean)));
+        const profileMap = new Map(
+          (profilesResult.data ?? []).map((p: any) => [p.id as string, { full_name: p.full_name, avatar_url: p.avatar_url }])
+        );
+        const upvotedSet = new Set((upvotesResult.data ?? []).map((u: any) => u.idea_id));
+        const savedSet = new Set((savesResult.data ?? []).map((s: any) => s.idea_id));
 
-  const [profilesResult, upvotesResult, savesResult] = await Promise.all([
-    authorIds.length > 0
-      ? supabase.from("public_profiles").select("id, full_name, avatar_url").in("id", authorIds)
-      : Promise.resolve({ data: null }),
-    user && ideaIds.length > 0
-      ? supabase.from("idea_upvotes").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
-      : Promise.resolve({ data: null }),
-    user && ideaIds.length > 0
-      ? supabase.from("saved_ideas").select("idea_id").eq("user_id", user.id).in("idea_id", ideaIds)
-      : Promise.resolve({ data: null }),
-  ]);
+        setList(
+          (dbIdeas ?? []).map((i) =>
+            mapDbIdeaToPrototype({
+              ...i,
+              public_profiles: profileMap.get(i.user_id),
+              is_upvoted: upvotedSet.has(i.id),
+              is_saved: savedSet.has(i.id),
+            })
+          )
+        );
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading]);
 
-  const profileMap = new Map(
-    (profilesResult.data ?? []).map((p: any) => [p.id as string, { full_name: p.full_name, avatar_url: p.avatar_url }])
-  );
-  const upvotedSet = new Set((upvotesResult.data ?? []).map((u: any) => u.idea_id));
-  const savedSet = new Set((savesResult.data ?? []).map((s: any) => s.idea_id));
-
-  const list = (dbIdeas ?? []).map((i) =>
-    mapDbIdeaToPrototype({
-      ...i,
-      public_profiles: profileMap.get(i.user_id),
-      is_upvoted: upvotedSet.has(i.id),
-      is_saved: savedSet.has(i.id),
-    })
-  );
+  if (userLoading || loading) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

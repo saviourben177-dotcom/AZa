@@ -1,20 +1,16 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Bookmark, Coins, FileText, Lightbulb, PenLine, Settings, Users } from "lucide-react";
 import { Tile, Empty } from "@/components/aza/kit";
 import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { Avatar, OpportunityCard } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { mapDbIdeaToPrototype, mapDbOpportunityToPrototype } from "@/lib/aza/mappers";
-
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Your profile — Aza",
-  description: "Your ideas, saved opportunities and CV on Aza.",
-};
 
 function cvCompletionPercent(cv: {
   summary: string | null;
@@ -33,63 +29,112 @@ function cvCompletionPercent(cv: {
   return Math.round((filled / sections.length) * 100);
 }
 
-export default async function ProfilePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export default function ProfilePage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!user) redirect("/login?next=/profile");
+  const [profileData, setProfileData] = useState<{
+    id: string;
+    name: string;
+    role: string;
+    location: string;
+    avatarUrl: string | null;
+  } | null>(null);
+  const [myIdeas, setMyIdeas] = useState<ReturnType<typeof mapDbIdeaToPrototype>[]>([]);
+  const [savedCount, setSavedCount] = useState(0);
+  const [appliedCount, setAppliedCount] = useState(0);
+  const [cvPercent, setCvPercent] = useState(0);
+  const [coinBalance, setCoinBalance] = useState(0);
+  const [savedOpportunities, setSavedOpportunities] = useState<ReturnType<typeof mapDbOpportunityToPrototype>[]>([]);
 
-  const [{ data: p }, { data: dbIdeas, error: ideasError }, { data: dbSaved }, { data: dbApps }, { data: cv }, { data: coinRow }] =
-    await Promise.all([
-      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      supabase
-        .from("ideas")
-        // A user's own ideas do not need a profile embed. Keeping this as a
-        // direct ownership query means a restrictive/public-profile policy
-        // cannot make the whole list look empty.
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false }),
-      supabase.from("saved_opportunities").select("opportunity_id").eq("user_id", user.id),
-      supabase.from("saved_opportunities").select("opportunity_id").eq("user_id", user.id).eq("status", "applied"),
-      supabase.from("cv_profiles").select("summary, skills, education, experience").eq("user_id", user.id).maybeSingle(),
-      supabase.from("user_coins").select("balance").eq("user_id", user.id).maybeSingle(),
-    ]);
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/profile");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const [{ data: p }, { data: dbIdeas, error: ideasError }, { data: dbSaved }, { data: dbApps }, { data: cv }, { data: coinRow }] =
+          await Promise.all([
+            supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+            supabase
+              .from("ideas")
+              // A user's own ideas do not need a profile embed. Keeping this as a
+              // direct ownership query means a restrictive/public-profile policy
+              // cannot make the whole list look empty.
+              .select("*")
+              .eq("user_id", user.id)
+              .order("created_at", { ascending: false }),
+            supabase.from("saved_opportunities").select("opportunity_id").eq("user_id", user.id),
+            supabase.from("saved_opportunities").select("opportunity_id").eq("user_id", user.id).eq("status", "applied"),
+            supabase.from("cv_profiles").select("summary, skills, education, experience").eq("user_id", user.id).maybeSingle(),
+            supabase.from("user_coins").select("balance").eq("user_id", user.id).maybeSingle(),
+          ]);
 
-  if (ideasError) throw new Error(`Could not load your ideas: ${ideasError.message}`);
+        if (ideasError) throw new Error(`Could not load your ideas: ${ideasError.message}`);
 
-  const profileData = {
-    id: user.id,
-    name: p?.full_name || user.email?.split("@")[0] || "User",
-    role: p?.job_title || "Founder & Builder",
-    location: p?.exact_location || p?.region || "Nigeria",
-    avatarUrl: p?.avatar_url ?? null,
-  };
+        const nextProfileData = {
+          id: user.id,
+          name: p?.full_name || user.email?.split("@")[0] || "User",
+          role: p?.job_title || "Founder & Builder",
+          location: p?.exact_location || p?.region || "Nigeria",
+          avatarUrl: p?.avatar_url ?? null,
+        };
+        setProfileData(nextProfileData);
 
-  const myIdeas = (dbIdeas ?? []).map((i) =>
-    mapDbIdeaToPrototype({
-      ...i,
-      author_name: profileData.name,
-      author_avatar_url: profileData.avatarUrl,
-    })
-  );
-  const ideasCount = myIdeas.length;
-  const savedCount = dbSaved?.length ?? 0;
-  const appliedCount = dbApps?.length ?? 0;
-  const cvPercent = cvCompletionPercent(cv);
+        const nextMyIdeas = (dbIdeas ?? []).map((i) =>
+          mapDbIdeaToPrototype({
+            ...i,
+            author_name: nextProfileData.name,
+            author_avatar_url: nextProfileData.avatarUrl,
+          })
+        );
+        setMyIdeas(nextMyIdeas);
+        setSavedCount(dbSaved?.length ?? 0);
+        setAppliedCount(dbApps?.length ?? 0);
+        setCvPercent(cvCompletionPercent(cv));
+        setCoinBalance(coinRow?.balance ?? 0);
 
-  let savedOpportunities: ReturnType<typeof mapDbOpportunityToPrototype>[] = [];
-  if (dbSaved && dbSaved.length > 0) {
-    const oppIds = dbSaved.map((s) => s.opportunity_id);
-    const { data: dbOpps } = await supabase
-      .from("opportunities")
-      .select("*")
-      .in("id", oppIds)
-      .limit(3);
-    savedOpportunities = (dbOpps ?? []).map((o) => mapDbOpportunityToPrototype(o));
+        if (dbSaved && dbSaved.length > 0) {
+          const oppIds = dbSaved.map((s) => s.opportunity_id);
+          const { data: dbOpps } = await supabase
+            .from("opportunities")
+            .select("*")
+            .in("id", oppIds)
+            .limit(3);
+          setSavedOpportunities((dbOpps ?? []).map((o) => mapDbOpportunityToPrototype(o)));
+        } else {
+          setSavedOpportunities([]);
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Something went wrong loading this page.");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
+
+  if (userLoading || loading || !user || !profileData) {
+    return (
+      <AppShell>
+        <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   }
+
+  if (error) {
+    return (
+      <AppShell>
+        <div className="py-16 text-center text-sm text-destructive">{error}</div>
+      </AppShell>
+    );
+  }
+
+  const ideasCount = myIdeas.length;
 
   return (
     <AppShell>
@@ -141,7 +186,7 @@ export default async function ProfilePage() {
         <Tile to="/profile/cv" icon={FileText} title="CV" sub="View and tailor" />
         <Tile to="/profile/saved" icon={Bookmark} title="Saved" sub="Opportunities, ideas" />
         <Tile to="/growth/my-ideas" icon={Lightbulb} title="My ideas" sub="Manage posts" />
-        <Tile to="/growth/courses" icon={Coins} title="Coins" sub={`${(coinRow?.balance ?? 0).toLocaleString()} balance`} />
+        <Tile to="/growth/courses" icon={Coins} title="Coins" sub={`${coinBalance.toLocaleString()} balance`} />
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">

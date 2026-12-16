@@ -1,7 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
-import ReportStatusButtons from "@/components/curator/report-status-buttons";
+"use client";
 
-export const dynamic = "force-dynamic";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import ReportStatusButtons from "@/components/curator/report-status-buttons";
 
 type ReportRow = {
   id: string;
@@ -15,13 +16,32 @@ type ReportRow = {
   reported_user: { full_name: string | null } | null;
 };
 
-export default async function CuratorReportsPage() {
-  const supabase = await createClient();
-  const { data } = await (supabase as unknown as { from: (table: "reports") => { select: (query: string) => { order: (column: string, options: { ascending: boolean }) => Promise<{ data: ReportRow[] | null }> } } })
-    .from("reports")
-    .select("id, content_type, content_preview, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(full_name), reported_user:profiles!reports_reported_user_id_fkey(full_name)")
-    .order("created_at", { ascending: false });
-  const reports = data ?? [];
+export default function CuratorReportsPage() {
+  const [reports, setReports] = useState<ReportRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await (supabase as unknown as { from: (table: "reports") => { select: (query: string) => { order: (column: string, options: { ascending: boolean }) => Promise<{ data: ReportRow[] | null }> } } })
+          .from("reports")
+          .select("id, content_type, content_preview, reason, details, status, created_at, reporter:profiles!reports_reporter_id_fkey(full_name), reported_user:profiles!reports_reported_user_id_fkey(full_name)")
+          .order("created_at", { ascending: false });
+        setReports(data ?? []);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <p className="text-[13px] text-ink/50">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div>

@@ -1,45 +1,65 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 
-export const dynamic = "force-dynamic";
+type FollowedProfile = { id: string | null; full_name: string | null; avatar_url: string | null };
 
-export const metadata: Metadata = {
-  title: "Following — Aza",
-};
+export default function FollowingPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [profiles, setProfiles] = useState<FollowedProfile[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export default async function FollowingPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/profile/following");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: follows } = await supabase
+          .from("follows")
+          .select("following_id")
+          .eq("follower_id", user.id);
 
-  if (!user) redirect("/login?next=/profile/following");
+        const ids = (follows ?? []).map((f) => f.following_id);
+        const { data: profilesData } =
+          ids.length > 0
+            ? await supabase.from("public_profiles").select("id, full_name, avatar_url").in("id", ids)
+            : { data: [] };
+        setProfiles(profilesData ?? []);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
 
-  const { data: follows } = await supabase
-    .from("follows")
-    .select("following_id")
-    .eq("follower_id", user.id);
-
-  const ids = (follows ?? []).map((f) => f.following_id);
-  const { data: profiles } =
-    ids.length > 0
-      ? await supabase.from("public_profiles").select("id, full_name, avatar_url").in("id", ids)
-      : { data: [] };
+  if (userLoading || loading || !user) {
+    return (
+      <AppShell>
+        <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
       <BackLink to="/profile" label="Profile" />
       <PageHeader title="Following" sub="Only you can see this list." />
-      {(profiles ?? []).length === 0 ? (
+      {profiles.length === 0 ? (
         <Empty title="You're not following anyone yet" sub="Follow people from their profile." />
       ) : (
         <ul className="divide-y overflow-hidden rounded-lg border">
-          {(profiles ?? []).map((p) => (
+          {profiles.map((p) => (
             <li key={p.id}>
               <Link href={`/u/${p.id}`} className="flex items-center gap-3 p-4 hover:bg-accent">
                 {p.avatar_url ? (

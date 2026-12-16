@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 export type UnlockCourseResult =
   | { success: true; newBalance: number; reason: "free" | "unlocked" }
@@ -15,7 +12,7 @@ export type UnlockCourseResult =
  * successful unlock or a fake balance.
  */
 export async function unlockCourse(courseId: string): Promise<UnlockCourseResult> {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -27,8 +24,7 @@ export async function unlockCourse(courseId: string): Promise<UnlockCourseResult
   const row = data?.[0];
   if (!row) throw new Error("No response from unlock_course");
 
-  revalidatePath(`/growth/courses/${courseId}`);
-  revalidatePath("/growth/courses");
+  // revalidatePath(`/growth/courses/${courseId}`), revalidatePath("/growth/courses") removed — caller refetches/updates local state after a successful mutation.
 
   if (row.success) {
     return { success: true, newBalance: row.new_balance, reason: row.reason as "free" | "unlocked" };
@@ -45,7 +41,7 @@ export async function unlockCourse(courseId: string): Promise<UnlockCourseResult
  * unreliable to detect).
  */
 export async function saveCourseProgress(courseId: string, progressPercent: number): Promise<void> {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -68,12 +64,12 @@ export async function saveCourseProgress(courseId: string, progressPercent: numb
     );
 
   if (error) throw new Error(error.message);
-  revalidatePath("/growth/courses");
+  // revalidatePath("/growth/courses") removed — caller refetches/updates local state after a successful mutation.
 }
 
 /** Called once when a course is first opened, to stamp last_opened_at even before any scroll progress exists. */
 export async function recordCourseOpened(courseId: string): Promise<void> {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

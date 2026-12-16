@@ -1,13 +1,9 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-import { generateBaseCv, tailorCvForOpportunity } from "@/lib/groq";
+import { createClient } from "@/lib/supabase/client";
 import type { Profile, Opportunity } from "@/lib/types";
 import { asJsonEntryArray } from "@/lib/cv-types";
 
 async function requireUser() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -47,17 +43,26 @@ export async function generateMyBaseCv() {
     throw new Error("Add at least one education, experience, skill, or certification entry before generating");
   }
 
-  const generated = await generateBaseCv({
-    fullName: p?.full_name ?? null,
-    fieldOfInterest: p?.field_of_interest ?? null,
-    highestQualification: p?.highest_qualification ?? null,
-    region: p?.region ?? null,
-    summary: cv.summary,
-    education: cvEducation,
-    experience: cvExperience,
-    certifications: cvCertifications,
-    skills: cv.skills ?? [],
+  const { data: fnData, error: fnError } = await supabase.functions.invoke("ai-assistant", {
+    body: {
+      action: "generateBaseCv",
+      payload: {
+        input: {
+          fullName: p?.full_name ?? null,
+          fieldOfInterest: p?.field_of_interest ?? null,
+          highestQualification: p?.highest_qualification ?? null,
+          region: p?.region ?? null,
+          summary: cv.summary,
+          education: cvEducation,
+          experience: cvExperience,
+          certifications: cvCertifications,
+          skills: cv.skills ?? [],
+        },
+      },
+    },
   });
+  if (fnError) throw new Error(fnError.message);
+  const generated = (fnData as { content: string }).content;
 
   const { error } = await supabase
     .from("cv_profiles")
@@ -65,7 +70,8 @@ export async function generateMyBaseCv() {
     .eq("user_id", user.id);
   if (error) throw new Error(error.message);
 
-  revalidatePath("/profile/cv");
+  // revalidatePath("/profile/cv") removed — no server cache in a static export.
+  // Caller is responsible for refetching/updating its own local state after this resolves.
   return generated;
 }
 
@@ -99,12 +105,22 @@ export async function tailorCvForOpportunityId(
   if (!opportunity) throw new Error("Opportunity not found");
 
   const opp = opportunity as Opportunity;
-  const { content: tailored, matchScore } = await tailorCvForOpportunity(cv.generated_content, {
-    title: opp.title,
-    org: opp.org,
-    description: opp.description,
-    eligibility: opp.eligibility,
+  const { data: fnData, error: fnError } = await supabase.functions.invoke("ai-assistant", {
+    body: {
+      action: "tailorCvForOpportunity",
+      payload: {
+        baseCvMarkdown: cv.generated_content,
+        opportunity: {
+          title: opp.title,
+          org: opp.org,
+          description: opp.description,
+          eligibility: opp.eligibility,
+        },
+      },
+    },
   });
+  if (fnError) throw new Error(fnError.message);
+  const { content: tailored, matchScore } = fnData as { content: string; matchScore: number | null };
 
   const { error } = await supabase
     .from("cv_tailorings")
@@ -114,8 +130,8 @@ export async function tailorCvForOpportunityId(
     );
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/opportunities/${opportunityId}`);
-  revalidatePath("/profile/cv");
+  // revalidatePath(`/opportunities/${opportunityId}`) and revalidatePath("/profile/cv")
+  // removed — no server cache in a static export. Caller refetches as needed.
   return { ok: true, content: tailored };
 }
 
@@ -137,6 +153,6 @@ export async function deleteTailoredCv(opportunityId: string) {
     .delete()
     .eq("user_id", user.id)
     .eq("opportunity_id", opportunityId);
-  revalidatePath(`/opportunities/${opportunityId}`);
-  revalidatePath("/profile/cv");
+  // revalidatePath(`/opportunities/${opportunityId}`) and revalidatePath("/profile/cv")
+  // removed — no server cache in a static export. Caller refetches as needed.
 }

@@ -1,6 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { personalize, buildSwipeHistory } from "@/lib/personalization";
 import { isOpenOpportunity } from "@/lib/opportunity-deadline";
 import type { Profile, OpportunityCategory } from "@/lib/types";
@@ -9,7 +7,7 @@ import { OPPORTUNITY_CATEGORY_LABELS } from "@/lib/types";
 const VALID_CATEGORIES = Object.keys(OPPORTUNITY_CATEGORY_LABELS) as OpportunityCategory[];
 
 export async function getDiscoverQueue(category?: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -83,7 +81,7 @@ async function excludedIdsFor(supabase: Awaited<ReturnType<typeof createClient>>
  * actually engaging with.
  */
 export async function getTrendingQueue(category?: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -125,7 +123,7 @@ export async function getTrendingQueue(category?: string) {
 
 /** New: most recently added opportunities, plain reverse-chronological. */
 export async function getNewQueue(category?: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -157,7 +155,7 @@ export async function getNewQueue(category?: string) {
  * location, not a mislabeled generic feed.
  */
 export async function getNearbyQueue(category?: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -193,7 +191,7 @@ export async function getNearbyQueue(category?: string) {
 }
 
 export async function undoDismiss(opportunityId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -207,7 +205,7 @@ export async function undoDismiss(opportunityId: string) {
 }
 
 export async function undoSave(opportunityId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -221,7 +219,7 @@ export async function undoSave(opportunityId: string) {
 }
 
 export async function dismissOpportunity(opportunityId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -233,7 +231,7 @@ export async function dismissOpportunity(opportunityId: string) {
 }
 
 export async function saveOpportunityFromDiscover(opportunityId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useEffect } from "react";
 import { tailorCvForOpportunityId, getTailoredCv } from "@/lib/actions/cv-generate";
+import { downloadCvExport } from "@/lib/cv/download-export";
 
 export default function OpportunityCvTailor({ opportunityId }: { opportunityId: string }) {
   const [content, setContent] = useState<string | null>(null);
@@ -9,6 +10,19 @@ export default function OpportunityCvTailor({ opportunityId }: { opportunityId: 
   const [loaded, setLoaded] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  async function handleDownload() {
+    setDownloading(true);
+    setError(null);
+    try {
+      await downloadCvExport(opportunityId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not download the .docx file");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   useEffect(() => {
     getTailoredCv(opportunityId)
@@ -54,12 +68,14 @@ export default function OpportunityCvTailor({ opportunityId }: { opportunityId: 
           )}
         </div>
         {content && (
-          <a
-            href={`/api/cv/export?opportunityId=${opportunityId}`}
-            className="text-[11.5px] font-bold text-aza"
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading}
+            className="text-[11.5px] font-bold text-aza disabled:opacity-60"
           >
-            Download .docx
-          </a>
+            {downloading ? "Preparing…" : "Download .docx"}
+          </button>
         )}
       </div>
 

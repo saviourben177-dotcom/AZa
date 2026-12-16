@@ -1,5 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { getOrCreateCvProfile } from "@/lib/actions/cv-profile";
 import { listCvDocuments } from "@/lib/actions/cv-documents";
 import CvSummaryEditor from "@/components/cv/cv-summary-editor";
@@ -11,13 +14,32 @@ import CvDocumentUpload from "@/components/cv/cv-document-upload";
 import CvGenerateButton from "@/components/cv/cv-generate-button";
 import CvGeneratedPreview from "@/components/cv/cv-generated-preview";
 
-export const dynamic = "force-dynamic";
+export default function CvBuilderEditPage() {
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [cvProfile, setCvProfile] = useState<Awaited<ReturnType<typeof getOrCreateCvProfile>> | null>(null);
+  const [documents, setDocuments] = useState<Awaited<ReturnType<typeof listCvDocuments>> | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function CvBuilderEditPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    (async () => {
+      try {
+        const [cvProfileData, documentsData] = await Promise.all([getOrCreateCvProfile(), listCvDocuments()]);
+        setCvProfile(cvProfileData);
+        setDocuments(documentsData);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading]);
+
+  if (userLoading || loading) {
+    return <div className="px-5 pt-16 text-center text-[14.5px] text-ink/55">Loading…</div>;
+  }
 
   if (!user) {
     return (
@@ -31,7 +53,9 @@ export default async function CvBuilderEditPage() {
     );
   }
 
-  const [cvProfile, documents] = await Promise.all([getOrCreateCvProfile(), listCvDocuments()]);
+  if (!cvProfile) {
+    return <div className="px-5 pt-16 text-center text-[14.5px] text-ink/55">Loading…</div>;
+  }
 
   return (
     <div className="px-4 pb-10 pt-6">
@@ -58,7 +82,7 @@ export default async function CvBuilderEditPage() {
           Upload a photo of a certificate, transcript, or ID. We&apos;ll pull out the details for you to review — nothing is saved to your CV automatically.
         </p>
         <div className="mt-3">
-          <CvDocumentUpload documents={documents} />
+          <CvDocumentUpload documents={documents ?? []} />
         </div>
       </section>
 

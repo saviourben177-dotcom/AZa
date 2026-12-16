@@ -1,39 +1,61 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/aza/app-shell";
-import { BackLink, btn, Empty, Progress, Section } from "@/components/aza/kit";
+import { BackLink, btn, Progress, Section } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { asJsonEntryArray, type EducationEntry, type ExperienceEntry } from "@/lib/cv-types";
 
-export const dynamic = "force-dynamic";
+export default function CvPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [name, setName] = useState("User");
+  const [role, setRole] = useState("");
+  const [location, setLocation] = useState("");
+  const [summary, setSummary] = useState("");
+  const [skills, setSkills] = useState<string[]>([]);
+  const [education, setEducation] = useState<EducationEntry[]>([]);
+  const [experience, setExperience] = useState<ExperienceEntry[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export const metadata: Metadata = {
-  title: "Your CV — Aza",
-  description: "View your CV and tailor it to each opportunity.",
-};
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/profile/cv");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const [{ data: p }, { data: cv }] = await Promise.all([
+          supabase.from("profiles").select("full_name, job_title, exact_location, region").eq("id", user.id).maybeSingle(),
+          supabase.from("cv_profiles").select("*").eq("user_id", user.id).maybeSingle(),
+        ]);
 
-export default async function CvPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+        setName(p?.full_name || user.email?.split("@")[0] || "User");
+        setRole(p?.job_title || "");
+        setLocation(p?.exact_location || p?.region || "");
+        setSummary(cv?.summary ?? "");
+        setSkills(cv?.skills ?? []);
+        setEducation(asJsonEntryArray<EducationEntry>(cv?.education));
+        setExperience(asJsonEntryArray<ExperienceEntry>(cv?.experience));
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
 
-  if (!user) redirect("/login?next=/profile/cv");
-
-  const [{ data: p }, { data: cv }] = await Promise.all([
-    supabase.from("profiles").select("full_name, job_title, exact_location, region").eq("id", user.id).maybeSingle(),
-    supabase.from("cv_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-  ]);
-
-  const name = p?.full_name || user.email?.split("@")[0] || "User";
-  const role = p?.job_title || "";
-  const location = p?.exact_location || p?.region || "";
-  const summary = cv?.summary ?? "";
-  const skills = cv?.skills ?? [];
-  const education = asJsonEntryArray<EducationEntry>(cv?.education);
-  const experience = asJsonEntryArray<ExperienceEntry>(cv?.experience);
+  if (userLoading || loading || !user) {
+    return (
+      <AppShell>
+        <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   const sections = [!!summary.trim(), skills.length > 0, education.length > 0, experience.length > 0];
   const completion = Math.round((sections.filter(Boolean).length / sections.length) * 100);

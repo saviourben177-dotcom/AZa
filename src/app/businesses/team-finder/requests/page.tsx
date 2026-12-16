@@ -1,21 +1,87 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { useSearchParams } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import RequestRow from "@/components/team-finder/request-row";
 
-export const dynamic = "force-dynamic";
+type JoinRequest = {
+  id: string;
+  idea_id: string;
+  role_id: string;
+  requester_id: string;
+  message: string;
+  status: "pending" | "accepted" | "declined";
+  created_at: string;
+  idea_roles: { role_name: string } | null;
+  profiles: { full_name: string | null; avatar_url: string | null } | null;
+};
 
-export default async function JoinRequestsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tab?: string }>;
-}) {
-  const { tab } = await searchParams;
+export default function JoinRequestsPage() {
+  const searchParams = useSearchParams();
+  const tab = searchParams.get("tab") ?? undefined;
   const activeTab = (tab === "accepted" || tab === "declined") ? tab : "pending";
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [ideaTitleMap, setIdeaTitleMap] = useState<Map<string, string>>(new Map());
+  const [counts, setCounts] = useState({ pending: 0, accepted: 0, declined: 0 });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        // Requests for ideas this user owns
+        const { data: myIdeas } = await supabase.from("ideas").select("id, title").eq("user_id", user.id);
+        const ideaIds = (myIdeas ?? []).map((i) => i.id);
+        setIdeaTitleMap(new Map((myIdeas ?? []).map((i) => [i.id, i.title])));
+
+        let reqs: JoinRequest[] = [];
+        if (ideaIds.length > 0) {
+          const { data } = await supabase
+            .from("join_requests")
+            .select(
+              "id, idea_id, role_id, requester_id, message, status, created_at, idea_roles(role_name), profiles!join_requests_requester_id_fkey(full_name, avatar_url)"
+            )
+            .in("idea_id", ideaIds)
+            .eq("status", activeTab)
+            .order("created_at", { ascending: false });
+          reqs = (data ?? []) as unknown as JoinRequest[];
+        }
+        setRequests(reqs);
+
+        const newCounts = { pending: 0, accepted: 0, declined: 0 };
+        if (ideaIds.length > 0) {
+          const { data: allStatuses } = await supabase
+            .from("join_requests")
+            .select("status")
+            .in("idea_id", ideaIds);
+          for (const r of allStatuses ?? []) {
+            newCounts[r.status as keyof typeof newCounts]++;
+          }
+        }
+        setCounts(newCounts);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, activeTab]);
+
+  if (userLoading || loading) {
+    return (
+      <div className="px-5 pt-7 text-center">
+        <p className="mt-10 text-[13.5px] text-ink/55">Loading…</p>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -26,46 +92,6 @@ export default async function JoinRequestsPage({
         </Link>
       </div>
     );
-  }
-
-  // Requests for ideas this user owns
-  const { data: myIdeas } = await supabase.from("ideas").select("id, title").eq("user_id", user.id);
-  const ideaIds = (myIdeas ?? []).map((i) => i.id);
-  const ideaTitleMap = new Map((myIdeas ?? []).map((i) => [i.id, i.title]));
-
-  let requests: {
-    id: string;
-    idea_id: string;
-    role_id: string;
-    requester_id: string;
-    message: string;
-    status: "pending" | "accepted" | "declined";
-    created_at: string;
-    idea_roles: { role_name: string } | null;
-    profiles: { full_name: string | null; avatar_url: string | null } | null;
-  }[] = [];
-
-  if (ideaIds.length > 0) {
-    const { data } = await supabase
-      .from("join_requests")
-      .select(
-        "id, idea_id, role_id, requester_id, message, status, created_at, idea_roles(role_name), profiles!join_requests_requester_id_fkey(full_name, avatar_url)"
-      )
-      .in("idea_id", ideaIds)
-      .eq("status", activeTab)
-      .order("created_at", { ascending: false });
-    requests = (data ?? []) as unknown as typeof requests;
-  }
-
-  const counts = { pending: 0, accepted: 0, declined: 0 };
-  if (ideaIds.length > 0) {
-    const { data: allStatuses } = await supabase
-      .from("join_requests")
-      .select("status")
-      .in("idea_id", ideaIds);
-    for (const r of allStatuses ?? []) {
-      counts[r.status as keyof typeof counts]++;
-    }
   }
 
   return (

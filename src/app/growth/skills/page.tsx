@@ -1,5 +1,9 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { getSkillCategoryLabel, SKILL_CATEGORY_ORDER } from "@/lib/skill-visuals";
 import type { Skill } from "@/lib/types";
 import { AppShell } from "@/components/aza/app-shell";
@@ -8,8 +12,6 @@ import { PageHeader } from "@/components/aza/ui";
 import SkillCard from "./skill-card";
 import AddSkillChip from "./add-skill-chip";
 import ResourceList from "./resource-list";
-
-export const dynamic = "force-dynamic";
 
 /**
  * Tag-based skill tracking: add a skill, mark real skill_resources items
@@ -23,11 +25,59 @@ export const dynamic = "force-dynamic";
  * the plain skills/skill_resources/user_skills tables, none of which were
  * touched by that retirement.
  */
-export default async function MySkillsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export default function MySkillsPage() {
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [userSkills, setUserSkills] = useState<any[] | null>(null);
+  const [allSkills, setAllSkills] = useState<any[] | null>(null);
+  const [resources, setResources] = useState<any[] | null>(null);
+  const [savedResources, setSavedResources] = useState<any[] | null>(null);
+  const [completedResources, setCompletedResources] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const [
+          { data: userSkillsData },
+          { data: allSkillsData },
+          { data: resourcesData },
+          { data: savedResourcesData },
+          { data: completedResourcesData },
+        ] = await Promise.all([
+          supabase
+            .from("user_skills")
+            .select("skill_id, level, progress_percent, skills(id, name, category)")
+            .eq("user_id", user.id)
+            .order("added_at", { ascending: false }),
+          supabase.from("skills").select("*").order("name"),
+          supabase.from("skill_resources").select("*, skills(id, name, category)").order("created_at", { ascending: false }).limit(60),
+          supabase.from("saved_resources").select("resource_id").eq("user_id", user.id),
+          supabase.from("user_skill_resources").select("resource_id").eq("user_id", user.id),
+        ]);
+        setUserSkills(userSkillsData);
+        setAllSkills(allSkillsData);
+        setResources(resourcesData);
+        setSavedResources(savedResourcesData);
+        setCompletedResources(completedResourcesData);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading]);
+
+  if (userLoading || loading) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   if (!user) {
     return (
@@ -41,19 +91,6 @@ export default async function MySkillsPage() {
       </AppShell>
     );
   }
-
-  const [{ data: userSkills }, { data: allSkills }, { data: resources }, { data: savedResources }, { data: completedResources }] =
-    await Promise.all([
-      supabase
-        .from("user_skills")
-        .select("skill_id, level, progress_percent, skills(id, name, category)")
-        .eq("user_id", user.id)
-        .order("added_at", { ascending: false }),
-      supabase.from("skills").select("*").order("name"),
-      supabase.from("skill_resources").select("*, skills(id, name, category)").order("created_at", { ascending: false }).limit(60),
-      supabase.from("saved_resources").select("resource_id").eq("user_id", user.id),
-      supabase.from("user_skill_resources").select("resource_id").eq("user_id", user.id),
-    ]);
 
   const trackedIds = new Set((userSkills ?? []).map((s) => s.skill_id));
   const availableSkills = (allSkills ?? []).filter((s) => !trackedIds.has(s.id)) as Skill[];

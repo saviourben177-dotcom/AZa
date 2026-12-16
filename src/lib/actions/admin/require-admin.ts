@@ -5,9 +5,13 @@
 // reuse this in a non-admin part of the app, stop — that's exactly the kind
 // of coupling that makes this tool hard to remove later. Add a proper
 // shared auth helper elsewhere instead.
+//
+// Client-callable now (static export has no server runtime to do this
+// check during render) — callers pass in a browser Supabase client and
+// the already-resolved user. RLS on every table this tool touches remains
+// the actual enforcement layer; this is a UX gate only.
 
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 export type AdminSession = {
   userId: string;
@@ -15,22 +19,16 @@ export type AdminSession = {
 };
 
 /**
- * Verifies the current session belongs to a profile with role 'admin'.
- * Redirects to /login if unauthenticated, and to / if authenticated but
- * not an admin. This is a UX gate only — RLS on every table this tool
- * touches is the actual enforcement layer, so a bug here cannot itself
- * grant unauthorized writes.
+ * Verifies the given user's profile has role 'admin'. Returns null if the
+ * user is not signed in or not an admin — callers are responsible for
+ * redirecting (e.g. via router.replace) in those cases, since this no
+ * longer runs on the server and can't call next/navigation's redirect().
  */
-export async function requireAdmin(): Promise<AdminSession> {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
+export async function requireAdmin(
+  supabase: SupabaseClient,
+  user: User | null
+): Promise<AdminSession | null> {
+  if (!user) return null;
 
   const { data: profile, error } = await supabase
     .from("profiles")
@@ -39,7 +37,7 @@ export async function requireAdmin(): Promise<AdminSession> {
     .single();
 
   if (error || !profile || profile.role !== "admin") {
-    redirect("/");
+    return null;
   }
 
   return { userId: user.id, role: profile.role };
@@ -51,9 +49,7 @@ export async function requireAdmin(): Promise<AdminSession> {
  * Throws if the editorial profile doesn't exist — fail loudly rather than
  * silently falling back to some other id.
  */
-export async function getEditorialProfileId(): Promise<string> {
-  const supabase = await createClient();
-
+export async function getEditorialProfileId(supabase: SupabaseClient): Promise<string> {
   const { data, error } = await supabase
     .from("profiles")
     .select("id")

@@ -1,12 +1,8 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-import { analyzeOpportunityMatch } from "@/lib/groq";
+import { createClient } from "@/lib/supabase/client";
 import type { Opportunity } from "@/lib/types";
 
 async function requireUser() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -66,12 +62,27 @@ export async function analyzeOpportunityMatchForId(
   if (!opportunity) throw new Error("Opportunity not found");
 
   const opp = opportunity as Opportunity;
-  const result = await analyzeOpportunityMatch(cv.generated_content, {
-    title: opp.title,
-    org: opp.org,
-    description: opp.description,
-    eligibility: opp.eligibility,
+  const { data: fnData, error: fnError } = await supabase.functions.invoke("ai-assistant", {
+    body: {
+      action: "analyzeOpportunityMatch",
+      payload: {
+        baseCvMarkdown: cv.generated_content,
+        opportunity: {
+          title: opp.title,
+          org: opp.org,
+          description: opp.description,
+          eligibility: opp.eligibility,
+        },
+      },
+    },
   });
+  if (fnError) throw new Error(fnError.message);
+  const result = fnData as {
+    matchScore: number;
+    matchedRequirements: string[];
+    missingRequirements: string[];
+    summary: string;
+  };
 
   const { data: saved, error } = await supabase
     .from("opportunity_match_analyses")
@@ -91,7 +102,8 @@ export async function analyzeOpportunityMatchForId(
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/opportunities/${opportunityId}`);
+  // revalidatePath(`/opportunities/${opportunityId}`) removed — no server cache
+  // in a static export. Caller refetches/updates local state as needed.
   return { ok: true, analysis: saved as OpportunityMatchAnalysis };
 }
 

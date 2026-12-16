@@ -6,17 +6,24 @@
 // gives the admin route a bulk/preview-friendly way to use paths that
 // already exist.
 
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { requireAdmin } from "./require-admin";
 import { logAdminAction } from "./audit";
 import { parseImportFile, validateImportRows } from "./import";
 import { ideaLibrarySchema, type IdeaLibraryInput } from "./idea-library-schema";
 
+async function requireAdminOrThrow() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const session = await requireAdmin(supabase, user);
+  if (!session) throw new Error("Not authorized — admin access required");
+  return { supabase, session };
+}
+
 export async function createIdeaLibraryEntry(input: IdeaLibraryInput, createdBy: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const parsed = ideaLibrarySchema.parse(input);
 
@@ -39,8 +46,7 @@ export async function createIdeaLibraryEntry(input: IdeaLibraryInput, createdBy:
 }
 
 export async function updateIdeaLibraryEntry(id: string, input: Partial<IdeaLibraryInput>) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const parsed = ideaLibrarySchema.partial().parse(input);
 
@@ -56,8 +62,7 @@ export async function updateIdeaLibraryEntry(id: string, input: Partial<IdeaLibr
 }
 
 export async function deleteIdeaLibraryEntry(id: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const { error } = await supabase.from("idea_library").delete().eq("id", id);
   if (error) throw error;
@@ -71,14 +76,13 @@ export async function deleteIdeaLibraryEntry(id: string) {
 }
 
 export async function previewIdeaLibraryImport(fileText: string, format: "csv" | "json") {
-  await requireAdmin();
+  await requireAdminOrThrow();
   const rawRows = parseImportFile(fileText, format);
   return validateImportRows(rawRows, ideaLibrarySchema);
 }
 
 export async function commitIdeaLibraryImport(rows: IdeaLibraryInput[], createdBy: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const toInsert = rows.map((r) => ({
     ...r,

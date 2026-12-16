@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 import type { EducationEntry, ExperienceEntry, CertificationEntry, CvProfile } from "@/lib/cv-types";
 import { asJsonEntryArray } from "@/lib/cv-types";
 import type { Json } from "@/lib/supabase/database.types";
@@ -11,7 +8,7 @@ function toJsonArray<T>(entries: T[]): Json {
 }
 
 async function requireUser() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -56,7 +53,7 @@ export async function updateCvSummary(summary: string) {
     .update({ summary })
     .eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function updateCvSkills(skills: string[]) {
@@ -67,7 +64,7 @@ export async function updateCvSkills(skills: string[]) {
     .update({ skills: cleaned })
     .eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function upsertEducationEntry(entry: EducationEntry) {
@@ -84,7 +81,7 @@ export async function upsertEducationEntry(entry: EducationEntry) {
 
   const { error } = await supabase.from("cv_profiles").update({ education: toJsonArray(next) }).eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function removeEducationEntry(entryId: string) {
@@ -97,7 +94,7 @@ export async function removeEducationEntry(entryId: string) {
   const next = asJsonEntryArray<EducationEntry>(profile?.education).filter((e) => e.id !== entryId);
   const { error } = await supabase.from("cv_profiles").update({ education: toJsonArray(next) }).eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function upsertExperienceEntry(entry: ExperienceEntry) {
@@ -114,7 +111,7 @@ export async function upsertExperienceEntry(entry: ExperienceEntry) {
 
   const { error } = await supabase.from("cv_profiles").update({ experience: toJsonArray(next) }).eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function removeExperienceEntry(entryId: string) {
@@ -127,7 +124,7 @@ export async function removeExperienceEntry(entryId: string) {
   const next = asJsonEntryArray<ExperienceEntry>(profile?.experience).filter((e) => e.id !== entryId);
   const { error } = await supabase.from("cv_profiles").update({ experience: toJsonArray(next) }).eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function upsertCertificationEntry(entry: CertificationEntry) {
@@ -144,7 +141,7 @@ export async function upsertCertificationEntry(entry: CertificationEntry) {
 
   const { error } = await supabase.from("cv_profiles").update({ certifications: toJsonArray(next) }).eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function removeCertificationEntry(entryId: string) {
@@ -157,5 +154,5 @@ export async function removeCertificationEntry(entryId: string) {
   const next = asJsonEntryArray<CertificationEntry>(profile?.certifications).filter((e) => e.id !== entryId);
   const { error } = await supabase.from("cv_profiles").update({ certifications: toJsonArray(next) }).eq("user_id", user.id);
   if (error) throw new Error(error.message);
-  revalidatePath("/profile/cv");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }

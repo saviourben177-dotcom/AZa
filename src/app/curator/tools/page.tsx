@@ -1,12 +1,33 @@
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import ToolForm from "@/components/curator/tool-form";
 import DeleteToolButton from "@/components/curator/delete-tool-button";
 
-export const dynamic = "force-dynamic";
+export default function CuratorToolsPage() {
+  const [tools, setTools] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function CuratorToolsPage() {
-  const supabase = await createClient();
-  const { data: tools } = await supabase.from("business_tools").select("*").order("created_at", { ascending: false });
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase.from("business_tools").select("*").order("created_at", { ascending: false });
+        setTools(data);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <p className="text-[13px] text-ink/50">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div>

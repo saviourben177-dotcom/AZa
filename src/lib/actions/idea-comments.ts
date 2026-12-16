@@ -1,10 +1,7 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 export async function createIdeaComment(ideaId: string, body: string, parentCommentId?: string | null) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -23,11 +20,11 @@ export async function createIdeaComment(ideaId: string, body: string, parentComm
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/growth/ideas/${ideaId}`);
+  // Caller is responsible for refetching/updating its own local state after this.
 }
 
 export async function deleteIdeaComment(commentId: string, ideaId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -35,5 +32,5 @@ export async function deleteIdeaComment(commentId: string, ideaId: string) {
 
   await supabase.from("idea_comments").delete().eq("id", commentId).eq("user_id", user.id);
 
-  revalidatePath(`/growth/ideas/${ideaId}`);
+  // Caller is responsible for refetching/updating its own local state after this.
 }

@@ -1,14 +1,25 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import NewListingForm from "@/components/business/new-listing-form";
 
-export default async function NewListingPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/businesses/marketplace/new");
+export default function NewListingPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/businesses/marketplace/new");
+    }
+  }, [user, userLoading, router]);
+
+  if (userLoading || !user) {
+    return <div className="px-5 pt-7 text-sm text-ink/55">Loading…</div>;
+  }
 
   return (
     <div className="px-5 pt-7">

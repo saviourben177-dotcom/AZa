@@ -1,4 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
@@ -6,81 +11,100 @@ import CoinBadge from "@/components/aza/coin-badge";
 import CategoryPills from "./category-pills";
 import CourseCard from "./course-card";
 import { suggestGrowthDefaults } from "@/lib/growth-personalization";
-
-export const dynamic = "force-dynamic";
+import type { Tables } from "@/lib/supabase/database.types";
 
 function categoryLabel(c: string): string {
   return c.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-export default async function CoursesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string }>;
-}) {
-  const { category: explicitCategory } = await searchParams;
-  const supabase = await createClient();
+export default function CoursesPage() {
+  const searchParams = useSearchParams();
+  const explicitCategory = searchParams.get("category") ?? undefined;
+  const { user, loading: userLoading } = useSupabaseUser();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [courses, setCourses] = useState<Tables<"courses">[] | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [suggestedCategory, setSuggestedCategory] = useState<string | null>(null);
+  const [progressByCourse, setProgressByCourse] = useState(
+    new Map<string, { is_unlocked: boolean; progress_percent: number | null; completed_at: string | null }>(),
+  );
+  const [coinBalance, setCoinBalance] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  // Tailoring: when the person hasn't picked a category explicitly (no
-  // ?category= in the URL — including never having clicked "All", which
-  // sets category=all below), default to the one their onboarding
-  // profile suggests. This never hides other categories — it's only
-  // which pill starts selected — and a signed-out visitor or a profile
-  // with no recognizable field simply sees every category, unfiltered,
-  // exactly as before.
-  let suggestedCategory: string | null = null;
-  if (user && !explicitCategory) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("field_of_interest, industry, business_description, freelance_skill, skilled_or_unskilled")
-      .eq("id", user.id)
-      .maybeSingle();
-    suggestedCategory = suggestGrowthDefaults(profile).category;
+  useEffect(() => {
+    if (userLoading) return;
+    const supabase = createClient();
+    (async () => {
+      try {
+        // Tailoring: when the person hasn't picked a category explicitly (no
+        // ?category= in the URL — including never having clicked "All", which
+        // sets category=all below), default to the one their onboarding
+        // profile suggests. This never hides other categories — it's only
+        // which pill starts selected — and a signed-out visitor or a profile
+        // with no recognizable field simply sees every category, unfiltered,
+        // exactly as before.
+        let suggested: string | null = null;
+        if (user && !explicitCategory) {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("field_of_interest, industry, business_description, freelance_skill, skilled_or_unskilled")
+            .eq("id", user.id)
+            .maybeSingle();
+          suggested = suggestGrowthDefaults(profile).category;
+        }
+        setSuggestedCategory(suggested);
+
+        // "all" is a real, explicit choice (the "All" pill) distinct from "no
+        // choice made yet" — only the latter gets the suggested default.
+        const effectiveCategory = explicitCategory === "all" ? null : explicitCategory ?? suggested;
+
+        const coursesQuery = supabase
+          .from("courses")
+          .select("*")
+          .eq("is_published", true)
+          .order("created_at", { ascending: false })
+          .limit(60);
+
+        const { data: coursesData } = effectiveCategory
+          ? await coursesQuery.eq("category", effectiveCategory)
+          : await coursesQuery;
+        setCourses(coursesData);
+
+        // Category pills are built from the full published set, not the
+        // filtered one, so switching categories never hides a pill you'd want
+        // to switch back to.
+        const { data: allPublished } = await supabase
+          .from("courses")
+          .select("category")
+          .eq("is_published", true);
+        setCategories(Array.from(new Set((allPublished ?? []).map((c) => c.category))).sort());
+
+        if (user) {
+          const [{ data: progressRows }, { data: coinRow }] = await Promise.all([
+            supabase
+              .from("course_progress")
+              .select("course_id, is_unlocked, progress_percent, completed_at")
+              .eq("user_id", user.id),
+            supabase.from("user_coins").select("balance").eq("user_id", user.id).maybeSingle(),
+          ]);
+          setProgressByCourse(new Map((progressRows ?? []).map((p) => [p.course_id, p])));
+          setCoinBalance(coinRow?.balance ?? 0);
+        }
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, explicitCategory]);
+
+  if (userLoading || loading) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   }
 
-  // "all" is a real, explicit choice (the "All" pill) distinct from "no
-  // choice made yet" — only the latter gets the suggested default.
   const effectiveCategory = explicitCategory === "all" ? null : explicitCategory ?? suggestedCategory;
-
-  const coursesQuery = supabase
-    .from("courses")
-    .select("*")
-    .eq("is_published", true)
-    .order("created_at", { ascending: false })
-    .limit(60);
-
-  const { data: courses } = effectiveCategory
-    ? await coursesQuery.eq("category", effectiveCategory)
-    : await coursesQuery;
-
-  // Category pills are built from the full published set, not the
-  // filtered one, so switching categories never hides a pill you'd want
-  // to switch back to.
-  const { data: allPublished } = await supabase
-    .from("courses")
-    .select("category")
-    .eq("is_published", true);
-  const categories = Array.from(new Set((allPublished ?? []).map((c) => c.category))).sort();
-
-  let progressByCourse = new Map<string, { is_unlocked: boolean; progress_percent: number | null; completed_at: string | null }>();
-  let coinBalance = 0;
-
-  if (user) {
-    const [{ data: progressRows }, { data: coinRow }] = await Promise.all([
-      supabase
-        .from("course_progress")
-        .select("course_id, is_unlocked, progress_percent, completed_at")
-        .eq("user_id", user.id),
-      supabase.from("user_coins").select("balance").eq("user_id", user.id).maybeSingle(),
-    ]);
-    progressByCourse = new Map((progressRows ?? []).map((p) => [p.course_id, p]));
-    coinBalance = coinRow?.balance ?? 0;
-  }
-
   const isShowingSuggestion = !explicitCategory && !!suggestedCategory;
 
   return (

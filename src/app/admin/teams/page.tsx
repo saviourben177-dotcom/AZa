@@ -12,22 +12,87 @@
 // avoid showing every organic user idea in what's meant to be a seeding
 // tool's own view.
 
-import { createClient } from "@/lib/supabase/server";
-import { getEditorialProfileId, requireAdmin } from "@/lib/actions/admin/require-admin";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { TeamForm } from "./team-form";
 import { IdeaImportForm } from "./idea-import-form";
 
-export default async function AdminTeamsPage() {
-  const supabase = await createClient();
-  const admin = await requireAdmin();
-  const editorialId = await getEditorialProfileId();
+type IdeaRole = {
+  role_name: string;
+  slots_needed: number;
+  slots_filled: number;
+};
 
-  const { data: posts } = await supabase
-    .from("ideas")
-    .select("id, title, stage, looking_for_collaborators, idea_roles(role_name, slots_needed, slots_filled)")
-    .in("user_id", [editorialId, admin.userId])
-    .order("created_at", { ascending: false })
-    .limit(50);
+type Post = {
+  id: string;
+  title: string;
+  stage: string | null;
+  looking_for_collaborators: boolean | null;
+  idea_roles: IdeaRole[] | null;
+};
+
+export default function AdminTeamsPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [editorialId, setEditorialId] = useState<string>("");
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+
+        if (profileError || !profile || profile.role !== "admin") {
+          router.replace("/");
+          return;
+        }
+
+        const { data: editorialProfile, error: editorialError } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("role", "editorial")
+          .single();
+
+        if (editorialError || !editorialProfile) {
+          throw new Error(
+            "No profile with role='editorial' found. The @Aza identity is expected to exist — check profiles table."
+          );
+        }
+        setEditorialId(editorialProfile.id);
+
+        const { data: postsData } = await supabase
+          .from("ideas")
+          .select(
+            "id, title, stage, looking_for_collaborators, idea_roles(role_name, slots_needed, slots_filled)"
+          )
+          .in("user_id", [editorialProfile.id, user.id])
+          .order("created_at", { ascending: false })
+          .limit(50);
+        setPosts(postsData);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
+
+  if (userLoading || loading) {
+    return <div className="p-8 text-sm text-neutral-400">Loading…</div>;
+  }
 
   return (
     <div className="space-y-8">

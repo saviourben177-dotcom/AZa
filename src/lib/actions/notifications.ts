@@ -1,10 +1,7 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 
 export async function markNotificationRead(notificationId: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -17,11 +14,12 @@ export async function markNotificationRead(notificationId: string) {
     .eq("user_id", user.id)
     .is("read_at", null);
 
-  revalidatePath("/notifications");
+  // revalidatePath("/notifications") removed — caller is responsible for
+  // refetching/updating its own local state after a successful mutation.
 }
 
 export async function markAllNotificationsRead() {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -33,5 +31,6 @@ export async function markAllNotificationsRead() {
     .eq("user_id", user.id)
     .is("read_at", null);
 
-  revalidatePath("/notifications");
+  // revalidatePath("/notifications") removed — caller is responsible for
+  // refetching/updating its own local state after a successful mutation.
 }

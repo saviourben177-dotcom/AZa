@@ -1,7 +1,4 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 import type { CommentReaction } from "@/lib/types";
 
 /**
@@ -15,7 +12,7 @@ export async function toggleCommentReaction(
   reaction: CommentReaction,
   currentReaction: CommentReaction | null
 ) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -35,5 +32,5 @@ export async function toggleCommentReaction(
     if (error) throw new Error(error.message);
   }
 
-  revalidatePath(`/growth/ideas/${ideaId}`);
+  // revalidatePath(`/growth/ideas/${ideaId}`) removed — caller refetches/updates local state after a successful mutation.
 }

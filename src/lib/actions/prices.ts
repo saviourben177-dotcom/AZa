@@ -1,12 +1,9 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/client";
 import type { ProductCategory } from "@/lib/types";
 import { COMMON_CODES } from "@/lib/currencies";
 
 export async function upsertPrice(formData: FormData) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -32,14 +29,12 @@ export async function upsertPrice(formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/prices");
-  revalidatePath("/curator/prices");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
 
 export async function deletePrice(id: string) {
-  const supabase = await createClient();
+  const supabase = createClient();
   const { error } = await supabase.from("prices").delete().eq("id", id);
   if (error) throw new Error(error.message);
-  revalidatePath("/prices");
-  revalidatePath("/curator/prices");
+  // Caller is now responsible for refetching/updating local state after a successful mutation.
 }

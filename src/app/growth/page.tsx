@@ -1,68 +1,86 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Lightbulb, MessageSquareText, PenLine, GraduationCap, Sprout } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { Empty, Progress, Section, Tile } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { mapDbIdeaToPrototype } from "@/lib/aza/mappers";
+import type { Idea } from "@/lib/aza-data";
 
-export const dynamic = "force-dynamic";
+export default function GrowthHubPage() {
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [displayedIdeas, setDisplayedIdeas] = useState<Idea[]>([]);
+  const [userSkills, setUserSkills] = useState<{ name: string; progress_percent: number }[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export const metadata: Metadata = {
-  title: "Growth — Aza",
-  description: "Track skills, find free courses and share ideas with young founders.",
-};
+  useEffect(() => {
+    if (userLoading) return;
+    const supabase = createClient();
+    (async () => {
+      try {
+        // Fire-and-forget: powers the "Explore the Growth Hub" step of the real
+        // getting-started checklist. Idempotent server-side (on conflict do
+        // nothing), so no need to await/guard against repeat visits here.
+        if (user) {
+          void supabase.rpc("record_growth_hub_visit");
+        }
 
-export default async function GrowthHubPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+        // public_profiles is a view with no declared foreign key back to
+        // ideas.user_id, so PostgREST can't resolve it as an embed — embedding
+        // it (public_profiles(...)) fails the whole query. Fetch separately.
+        const { data: dbIdeas } = await supabase
+          .from("ideas")
+          .select("*")
+          .order("upvotes_count", { ascending: false })
+          .limit(4);
 
-  // Fire-and-forget: powers the "Explore the Growth Hub" step of the real
-  // getting-started checklist. Idempotent server-side (on conflict do
-  // nothing), so no need to await/guard against repeat visits here.
-  if (user) {
-    void supabase.rpc("record_growth_hub_visit");
-  }
+        const authorIds = Array.from(new Set((dbIdeas ?? []).map((i) => i.user_id).filter(Boolean)));
+        let profileMap = new Map<string, { full_name: string | null; avatar_url: string | null }>();
+        if (authorIds.length > 0) {
+          const { data: profiles } = await supabase
+            .from("public_profiles")
+            .select("id, full_name, avatar_url")
+            .in("id", authorIds);
+          profileMap = new Map((profiles ?? []).map((p) => [p.id as string, { full_name: p.full_name, avatar_url: p.avatar_url }]));
+        }
 
-  // public_profiles is a view with no declared foreign key back to
-  // ideas.user_id, so PostgREST can't resolve it as an embed — embedding
-  // it (public_profiles(...)) fails the whole query. Fetch separately.
-  const { data: dbIdeas } = await supabase
-    .from("ideas")
-    .select("*")
-    .order("upvotes_count", { ascending: false })
-    .limit(4);
+        setDisplayedIdeas(
+          (dbIdeas ?? []).map((i) =>
+            mapDbIdeaToPrototype({ ...i, public_profiles: profileMap.get(i.user_id) })
+          )
+        );
 
-  const authorIds = Array.from(new Set((dbIdeas ?? []).map((i) => i.user_id).filter(Boolean)));
-  let profileMap = new Map<string, { full_name: string | null; avatar_url: string | null }>();
-  if (authorIds.length > 0) {
-    const { data: profiles } = await supabase
-      .from("public_profiles")
-      .select("id, full_name, avatar_url")
-      .in("id", authorIds);
-    profileMap = new Map((profiles ?? []).map((p) => [p.id as string, { full_name: p.full_name, avatar_url: p.avatar_url }]));
-  }
+        if (user) {
+          const { data: skillsRaw } = await supabase
+            .from("user_skills")
+            .select("progress_percent, skills(name)")
+            .eq("user_id", user.id)
+            .order("added_at", { ascending: false })
+            .limit(5);
+          setUserSkills(
+            (skillsRaw ?? []).map((s) => ({
+              name: (s.skills as unknown as { name: string })?.name ?? "Skill",
+              progress_percent: s.progress_percent,
+            }))
+          );
+        }
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading]);
 
-  const displayedIdeas = (dbIdeas ?? []).map((i) =>
-    mapDbIdeaToPrototype({ ...i, public_profiles: profileMap.get(i.user_id) })
-  );
-
-  let userSkills: { name: string; progress_percent: number }[] = [];
-  if (user) {
-    const { data: skillsRaw } = await supabase
-      .from("user_skills")
-      .select("progress_percent, skills(name)")
-      .eq("user_id", user.id)
-      .order("added_at", { ascending: false })
-      .limit(5);
-    userSkills = (skillsRaw ?? []).map((s) => ({
-      name: (s.skills as unknown as { name: string })?.name ?? "Skill",
-      progress_percent: s.progress_percent,
-    }));
+  if (userLoading || loading) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
   }
 
   return (

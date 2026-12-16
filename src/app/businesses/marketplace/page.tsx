@@ -1,12 +1,14 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { useSearchParams } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { minorToDisplay } from "@/lib/types";
 import type { MarketplaceListingType } from "@/lib/types";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
-
-export const dynamic = "force-dynamic";
 
 const TYPE_LABELS: Record<MarketplaceListingType, string> = {
   sell: "Sell",
@@ -17,25 +19,41 @@ const TYPE_LABELS: Record<MarketplaceListingType, string> = {
 
 const VALID_LISTING_TYPES: MarketplaceListingType[] = ["sell", "buy", "collaborate", "service"];
 
-export default async function MarketplacePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ type?: string }>;
-}) {
-  const { type } = await searchParams;
-  const supabase = await createClient();
+export default function MarketplacePage() {
+  const searchParams = useSearchParams();
+  const type = searchParams.get("type") ?? undefined;
+  const [listings, setListings] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const validType = VALID_LISTING_TYPES.includes(type as MarketplaceListingType)
     ? (type as MarketplaceListingType)
     : undefined;
 
-  let query = supabase
-    .from("marketplace_listings")
-    .select("*")
-    .eq("status", "active")
-    .order("created_at", { ascending: false });
-  if (validType) query = query.eq("listing_type", validType);
-  const { data: listings } = await query.limit(50);
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        let query = supabase
+          .from("marketplace_listings")
+          .select("*")
+          .eq("status", "active")
+          .order("created_at", { ascending: false });
+        if (validType) query = query.eq("listing_type", validType);
+        const { data } = await query.limit(50);
+        setListings(data);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [validType]);
+
+  if (loading) {
+    return (
+      <AppShell>
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
@@ -74,7 +92,7 @@ export default async function MarketplacePage({
             >
               <div className="flex items-center justify-between gap-2">
                 <Tag tone={listing.listing_type === "sell" ? "primary" : listing.listing_type === "collaborate" ? "info" : "neutral"}>
-                  {TYPE_LABELS[listing.listing_type]}
+                  {TYPE_LABELS[listing.listing_type as MarketplaceListingType]}
                 </Tag>
                 {listing.price_kobo != null && (
                   <span className="tabular font-display font-extrabold text-foreground">

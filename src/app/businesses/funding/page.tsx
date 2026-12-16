@@ -1,36 +1,60 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
 import { funding as mockFunding } from "@/lib/aza-data";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Funding — Aza",
-  description: "Loans, grants and equity funding for young African businesses.",
+type FundingItem = {
+  id: string;
+  name: string;
+  kind: "Grant" | "Loan" | "Equity";
+  amount: string;
+  note: string;
 };
 
-export default async function FundingPage() {
-  const supabase = await createClient();
-  const { data: grantsRaw } = await supabase
-    .from("opportunities")
-    .select("*")
-    .eq("category", "grant")
-    .order("deadline", { ascending: true, nullsFirst: false })
-    .limit(20);
+export default function FundingPage() {
+  const [list, setList] = useState<FundingItem[] | typeof mockFunding>(mockFunding);
+  const [loading, setLoading] = useState(true);
 
-  const list =
-    grantsRaw && grantsRaw.length > 0
-      ? grantsRaw.map((g) => ({
-          id: g.id,
-          name: g.title,
-          kind: (g.category === "grant" ? "Grant" : "Loan") as "Grant" | "Loan" | "Equity",
-          amount: g.salary_range ?? "₦500k – ₦5M",
-          note: g.description?.slice(0, 100) ?? "Open to early-stage founders",
-        }))
-      : mockFunding;
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: grantsRaw } = await supabase
+          .from("opportunities")
+          .select("*")
+          .eq("category", "grant")
+          .order("deadline", { ascending: true, nullsFirst: false })
+          .limit(20);
+
+        const resolved =
+          grantsRaw && grantsRaw.length > 0
+            ? grantsRaw.map((g) => ({
+                id: g.id,
+                name: g.title,
+                kind: (g.category === "grant" ? "Grant" : "Loan") as "Grant" | "Loan" | "Equity",
+                amount: g.salary_range ?? "₦500k – ₦5M",
+                note: g.description?.slice(0, 100) ?? "Open to early-stage founders",
+              }))
+            : mockFunding;
+        setList(resolved);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <AppShell>
+        <BackLink to="/businesses" label="Business" />
+        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>

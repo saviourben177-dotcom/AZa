@@ -1,14 +1,25 @@
+"use client";
+
+import { useEffect } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import NewBusinessForm from "@/components/business/new-business-form";
 
-export default async function NewBusinessPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login?next=/businesses/directory/new");
+export default function NewBusinessPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/businesses/directory/new");
+    }
+  }, [user, userLoading, router]);
+
+  if (userLoading || !user) {
+    return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
+  }
 
   return (
     <div className="px-5 pt-7">

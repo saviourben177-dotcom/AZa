@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useFormStatus } from "react-dom";
+import { useRouter } from "next/navigation";
 import { createIdea } from "@/lib/actions/ideas";
 
 const CATEGORIES = ["Education", "Energy", "Health", "Agriculture", "Fintech", "Sustainability", "Logistics", "Other"];
@@ -19,8 +19,7 @@ interface RoleRow {
   slots: number;
 }
 
-function SubmitButton() {
-  const { pending } = useFormStatus();
+function SubmitButton({ pending }: { pending: boolean }) {
   return (
     <button
       type="submit"
@@ -34,6 +33,7 @@ function SubmitButton() {
 }
 
 export default function NewIdeaForm({ defaultLookingForCollaborators = false }: { defaultLookingForCollaborators?: boolean }) {
+  const router = useRouter();
   const [lookingForCollaborators, setLookingForCollaborators] = useState(defaultLookingForCollaborators);
   const [roles, setRoles] = useState<RoleRow[]>([{ key: 0, name: "", slots: 1 }]);
   const [nextKey, setNextKey] = useState(1);
@@ -41,6 +41,21 @@ export default function NewIdeaForm({ defaultLookingForCollaborators = false }: 
   const [commitment, setCommitment] = useState("Part-time");
   const [payType, setPayType] = useState("Undecided");
   const [remote, setRemote] = useState("Yes");
+  const [pending, setPending] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    try {
+      const formData = new FormData(e.currentTarget);
+      const idea = await createIdea(formData);
+      router.push(
+        lookingForCollaborators ? `/growth/ideas/posted?id=${idea.id}` : `/growth/ideas/${idea.id}`
+      );
+    } finally {
+      setPending(false);
+    }
+  }
 
   function addRole() {
     setRoles((r) => [...r, { key: nextKey, name: "", slots: 1 }]);
@@ -56,7 +71,7 @@ export default function NewIdeaForm({ defaultLookingForCollaborators = false }: 
   }
 
   return (
-    <form action={createIdea} className="mt-6 space-y-5">
+    <form onSubmit={handleSubmit} className="mt-6 space-y-5">
       <input type="hidden" name="stage" value={stage} />
 
       <div>
@@ -259,7 +274,7 @@ export default function NewIdeaForm({ defaultLookingForCollaborators = false }: 
         </div>
       </div>
 
-      <SubmitButton />
+      <SubmitButton pending={pending} />
     </form>
   );
 }

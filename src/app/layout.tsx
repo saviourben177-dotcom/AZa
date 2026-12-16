@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
 import { Sora, Manrope, Inter } from "next/font/google";
 import "./globals.css";
 import PushNotificationsMount from "@/components/push-notifications-mount";
 import PushPermissionBanner from "@/components/push-permission-banner";
 import ServiceWorkerRegister from "@/components/sw-register";
 import DailyCheckinMount from "@/components/daily-checkin-mount";
-import { THEME_COOKIE, isValidTheme } from "@/lib/theme/cookie";
+import ThemeInit from "@/components/theme-init";
 import { Toaster } from "sonner";
 
 const sora = Sora({
@@ -45,18 +44,34 @@ export const viewport: Viewport = {
   ],
 };
 
-export default async function RootLayout({
+// Reads localStorage synchronously before paint so the correct theme
+// attribute is set before first render (prevents a light->dark flash).
+// Kept as a plain string so it works identically in a static HTML
+// export with no server involved.
+const THEME_INIT_SCRIPT = `
+(function () {
+  try {
+    var t = window.localStorage.getItem("aza-theme");
+    if (t !== "light" && t !== "dark") t = "light";
+    document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "light");
+  }
+})();
+`;
+
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const raw = cookieStore.get(THEME_COOKIE)?.value;
-  const theme = isValidTheme(raw) ? raw : "light";
-
   return (
-    <html lang="en" data-theme={theme} className={`${sora.variable} ${manrope.variable} ${inter.variable}`}>
+    <html lang="en" className={`${sora.variable} ${manrope.variable} ${inter.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+        <ThemeInit />
         <ServiceWorkerRegister />
         <PushNotificationsMount />
         <PushPermissionBanner />

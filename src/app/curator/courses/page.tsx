@@ -1,17 +1,40 @@
-import { createClient } from "@/lib/supabase/server";
+"use client";
+
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import CourseForm from "@/components/curator/course-form";
 import DeleteCourseButton from "@/components/curator/delete-course-button";
 import { SKILL_CATEGORY_LABEL } from "@/lib/skill-visuals";
 import type { SkillCategory } from "@/lib/types";
 
-export const dynamic = "force-dynamic";
+export default function CuratorCoursesPage() {
+  const [resources, setResources] = useState<any[] | null>(null);
+  const [skills, setSkills] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function CuratorCoursesPage() {
-  const supabase = await createClient();
-  const [{ data: resources }, { data: skills }] = await Promise.all([
-    supabase.from("skill_resources").select("*, skills(name, category)").order("created_at", { ascending: false }),
-    supabase.from("skills").select("*").order("name"),
-  ]);
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const [{ data: resources }, { data: skills }] = await Promise.all([
+          supabase.from("skill_resources").select("*, skills(name, category)").order("created_at", { ascending: false }),
+          supabase.from("skills").select("*").order("name"),
+        ]);
+        setResources(resources);
+        setSkills(skills);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-10">
+        <p className="text-[13px] text-ink/50">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div>

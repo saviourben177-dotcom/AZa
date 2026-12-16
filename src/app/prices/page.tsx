@@ -1,25 +1,53 @@
-import type { Metadata } from "next";
+"use client";
+
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/aza/app-shell";
 import { PageHeader } from "@/components/aza/ui";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { prices as mockPrices } from "@/lib/aza-data";
 import { minorToDisplay } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Market prices — Aza",
-  description: "Weekly prices for food, fuel and building materials.",
+type DbPrice = {
+  id: string;
+  product_name: string;
+  category: string;
+  unit: string | null;
+  price_kobo: number;
+  currency: string;
 };
 
-export default async function PricesPage() {
-  const supabase = await createClient();
-  const { data: dbPrices } = await supabase
-    .from("prices")
-    .select("*")
-    .order("category")
-    .order("product_name");
+export default function PricesPage() {
+  const [dbPrices, setDbPrices] = useState<DbPrice[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("prices")
+          .select("*")
+          .order("category")
+          .order("product_name");
+
+        setDbPrices(data ?? null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <AppShell>
+        <PageHeader title="Market prices" sub="Updated weekly · Lagos averages" />
+        <div className="flex items-center justify-center py-12">
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        </div>
+      </AppShell>
+    );
+  }
 
   const hasDb = dbPrices && dbPrices.length > 0;
 

@@ -41,17 +41,24 @@
 // full_name for the post's author via the existing public_profiles view —
 // no schema change needed to get an attribution label.
 
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { requireAdmin } from "./require-admin";
 import { logAdminAction } from "./audit";
 import { parseImportFile, validateImportRows } from "./import";
 import { createIdeaSchema, bulkIdeaRowSchema, type CreateIdeaInput, type BulkIdeaRow } from "./team-schema";
 
+async function requireAdminOrThrow() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const session = await requireAdmin(supabase, user);
+  if (!session) throw new Error("Not authorized — admin access required");
+  return { supabase, session };
+}
+
 export async function createIdea(input: CreateIdeaInput) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const parsed = createIdeaSchema.parse(input);
 
@@ -111,8 +118,7 @@ export async function createIdea(input: CreateIdeaInput) {
 }
 
 export async function deleteIdea(ideaId: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   // idea_roles.idea_id -> ideas.id is ON DELETE CASCADE (confirmed against
   // the live schema), so deleting the idea removes its roles automatically,
@@ -144,7 +150,7 @@ export async function deleteIdea(ideaId: string) {
  * for that row rather than silently dropped.
  */
 export async function previewIdeaImport(fileText: string, format: "csv" | "json") {
-  await requireAdmin();
+  await requireAdminOrThrow();
 
   let rawRows = parseImportFile(fileText, format);
 
@@ -172,8 +178,7 @@ export async function previewIdeaImport(fileText: string, format: "csv" | "json"
 }
 
 export async function commitIdeaImport(rows: BulkIdeaRow[], ownerProfileId: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const insertedIds: string[] = [];
   let teamCount = 0;

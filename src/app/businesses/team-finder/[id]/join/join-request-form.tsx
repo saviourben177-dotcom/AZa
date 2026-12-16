@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { sendJoinRequest } from "@/lib/actions/team-finder";
 import { btn } from "@/components/aza/kit";
@@ -13,6 +14,7 @@ interface RoleOption {
 }
 
 export default function JoinRequestForm({ ideaId, roles }: { ideaId: string; roles: RoleOption[] }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -22,8 +24,15 @@ export default function JoinRequestForm({ ideaId, roles }: { ideaId: string; rol
       try {
         await sendJoinRequest(formData);
         toast.success("Request sent");
+        // sendJoinRequest no longer redirects itself (static export has no
+        // server to do that from) — navigate here instead, same
+        // destination the old server-side redirect used.
+        router.push(`/businesses/team-finder/${ideaId}?requested=1`);
       } catch (err: unknown) {
-        if (err && typeof err === "object" && "digest" in err) throw err;
+        if (err instanceof Error && err.message.startsWith("Not authenticated")) {
+          router.push(`/login?next=/businesses/team-finder/${ideaId}`);
+          return;
+        }
         toast.error(err instanceof Error ? err.message : "Couldn't send request");
       }
     });

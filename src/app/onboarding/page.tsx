@@ -1,22 +1,47 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import OnboardingForm from "./onboarding-form";
 
-export const dynamic = "force-dynamic";
+export default function OnboardingPage() {
+  const router = useRouter();
+  const { user, loading: userLoading } = useSupabaseUser();
+  const [fullName, setFullName] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function OnboardingPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user) {
+      router.replace("/login?next=/onboarding");
+      return;
+    }
 
-  if (!user) redirect("/login?next=/onboarding");
+    const supabase = createClient();
+    (async () => {
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .single();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name")
-    .eq("id", user.id)
-    .single();
+        setFullName(profile?.full_name ?? null);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [user, userLoading, router]);
 
-  return <OnboardingForm initialFullName={profile?.full_name ?? null} />;
+  if (userLoading || loading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </div>
+    );
+  }
+
+  return <OnboardingForm initialFullName={fullName} />;
 }

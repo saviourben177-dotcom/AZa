@@ -6,17 +6,24 @@
 // in this file — the caller's normal authenticated session does the work,
 // so a bug here cannot bypass RLS.
 
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/client";
 import { requireAdmin } from "./require-admin";
 import { logAdminAction } from "./audit";
 import { parseImportFile, validateImportRows } from "./import";
 import { businessSchema, type BusinessInput } from "./business-schema";
 
+async function requireAdminOrThrow() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const session = await requireAdmin(supabase, user);
+  if (!session) throw new Error("Not authorized — admin access required");
+  return { supabase, session };
+}
+
 export async function createBusiness(input: BusinessInput, createdBy: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const parsed = businessSchema.parse(input);
 
@@ -39,8 +46,7 @@ export async function createBusiness(input: BusinessInput, createdBy: string) {
 }
 
 export async function updateBusiness(id: string, input: Partial<BusinessInput>) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const parsed = businessSchema.partial().parse(input);
 
@@ -56,8 +62,7 @@ export async function updateBusiness(id: string, input: Partial<BusinessInput>) 
 }
 
 export async function deleteBusiness(id: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const { error } = await supabase.from("businesses").delete().eq("id", id);
   if (error) throw error;
@@ -75,14 +80,13 @@ export async function deleteBusiness(id: string) {
  * Call commitBusinessImport with the returned valid rows to actually insert.
  */
 export async function previewBusinessImport(fileText: string, format: "csv" | "json") {
-  await requireAdmin();
+  await requireAdminOrThrow();
   const rawRows = parseImportFile(fileText, format);
   return validateImportRows(rawRows, businessSchema);
 }
 
 export async function commitBusinessImport(rows: BusinessInput[], createdBy: string) {
-  await requireAdmin();
-  const supabase = await createClient();
+  const { supabase } = await requireAdminOrThrow();
 
   const toInsert = rows.map((r) => ({
     ...r,
