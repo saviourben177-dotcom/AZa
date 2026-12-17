@@ -24,8 +24,9 @@ import com.getcapacitor.BridgeActivity;
 // no network load of a hosted URL to retry, time out, or show an error
 // screen for. This activity now only does three things: a brief cosmetic
 // splash fade while the local bundle attaches, external-link interception
-// (so http(s)/other-scheme links open outside the WebView instead of
-// navigating it away from the app), and standard back-button handling.
+// (so genuinely external http(s)/other-scheme links open outside the
+// WebView, while the app's own https://localhost/... navigation stays
+// inside it), and standard back-button handling.
 public class MainActivity extends BridgeActivity {
 
     private static final long EXIT_CONFIRM_WINDOW_MS = 2000;
@@ -93,9 +94,16 @@ public class MainActivity extends BridgeActivity {
                         }
                         return true;
                     }
-                    // Any other http(s) navigation (e.g. the native-sign-in-failure
-                    // browser fallback pointed at NEXT_PUBLIC_SITE_URL) is handed
-                    // to the system browser rather than loaded in-WebView.
+                    // The app itself is a fully bundled static export served from
+                    // https://localhost/ — every in-app navigation (tapping
+                    // Discover, Growth, etc.) is same-origin https://localhost/...
+                    // and must stay inside the WebView. Only genuinely external
+                    // http(s) hosts (e.g. the native-sign-in-failure browser
+                    // fallback pointed at NEXT_PUBLIC_SITE_URL) get handed to the
+                    // system browser.
+                    if ("localhost".equals(host)) {
+                        return false;
+                    }
                     try {
                         Intent intent = new Intent(Intent.ACTION_VIEW, request.getUrl());
                         startActivity(intent);
