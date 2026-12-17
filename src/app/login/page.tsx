@@ -14,7 +14,7 @@ function LoginForm() {
     <BareShell narrow>
       <h1 className="mb-6 text-3xl font-display font-bold text-foreground">Welcome back</h1>
 
-      <GoogleSignInButton next="/" handoffPath="/login" />
+      <GoogleSignInButton next="/" />
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />

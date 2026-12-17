@@ -14,7 +14,7 @@ function SignupForm() {
     <BareShell narrow>
       <h1 className="mb-6 text-3xl font-display font-bold text-foreground">Join Aza</h1>
 
-      <GoogleSignInButton next="/onboarding" handoffPath="/signup" />
+      <GoogleSignInButton next="/onboarding" />
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />
