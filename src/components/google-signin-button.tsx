@@ -93,6 +93,7 @@ export default function GoogleSignInButton({
   const [debugDetail, setDebugDetail] = useState<string | null>(null);
   const initialized = useRef(false);
   const nativeInitialized = useRef(false);
+  const nativeRawNonce = useRef<string | null>(null);
   const fallbackButtonRef = useRef<HTMLDivElement>(null);
   const fallbackRendered = useRef(false);
   const router = useRouter();
@@ -138,7 +139,15 @@ export default function GoogleSignInButton({
       return false;
     }
     try {
-      await GoogleOneTapAuth.initialize({ clientId });
+      // Google's native sign-in (com.google.android.gms.auth.api.identity)
+      // needs the SHA-256 hash of the nonce; Supabase's signInWithIdToken
+      // needs the original raw (unhashed) nonce, since Supabase hashes it
+      // itself and compares against the digest embedded in the ID token.
+      // Generate the raw value ourselves (rather than letting the plugin
+      // auto-generate one) so we know exactly what to hand to Supabase.
+      const { raw, hashed } = await generateNonce();
+      nativeRawNonce.current = raw;
+      await GoogleOneTapAuth.initialize({ clientId, nonce: hashed });
       nativeInitialized.current = true;
       return true;
     } catch (err) {
@@ -175,7 +184,17 @@ export default function GoogleSignInButton({
         );
         return;
       }
-      const nonce = GoogleOneTapAuth.getNonce();
+      // Use the raw nonce we generated and hashed into initialize() above
+      // — not GoogleOneTapAuth.getNonce(), which per the plugin's own
+      // "auto-created" fallback wording is not guaranteed to be the raw
+      // value once a nonce was explicitly supplied to initialize().
+      const nonce = nativeRawNonce.current;
+      if (!nonce) {
+        setLoading(false);
+        setTapError("Couldn't sign you in. Please try again.");
+        setDebugDetail("native sign-in: missing raw nonce after initialize");
+        return;
+      }
       const ok = await finishSignIn(result.success.idToken, nonce);
       setLoading(false);
       void ok;
