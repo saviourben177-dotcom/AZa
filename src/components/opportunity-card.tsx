@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Opportunity, ApplicationStatus } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 import DeadlinePill from "@/components/deadline-pill";
 import VerifiedBadge from "@/components/verified-badge";
 import SaveButton from "@/components/save-button";
@@ -20,7 +21,7 @@ export default function OpportunityCard({
 }) {
   return (
     <div className="relative overflow-visible rounded-card border border-line-strong bg-surface shadow-card">
-      <Link href={`/opportunities/${opportunity.id}`} className="block">
+      <Link href={recordHref("opportunity", opportunity.id)} className="block">
         <div className="relative h-36 w-full overflow-hidden rounded-t-card">
           <Image
             src={CATEGORY_IMAGE[opportunity.category]}

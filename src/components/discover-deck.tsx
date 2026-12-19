@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import type { Opportunity } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 import { CATEGORY_IMAGE, CATEGORY_EYEBROW } from "@/lib/category-visuals";
 import VerifiedBadge from "@/components/verified-badge";
 import DeadlinePill from "@/components/deadline-pill";
@@ -225,7 +226,7 @@ export default function DiscoverDeck({
         <ActionButton onClick={() => commit("saved", "up")} variant="save" />
         <ActionButton onClick={() => commit("interested", "right")} variant="interested" />
         <button
-          onClick={() => router.push(`/opportunities/${current.id}`)}
+          onClick={() => router.push(recordHref("opportunity", current.id))}
           aria-label="View details"
           className="flex h-12 w-12 items-center justify-center rounded-full border border-line-strong bg-surface text-ink/60 shadow-card"
         >

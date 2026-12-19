@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createIdea } from "@/lib/actions/ideas";
+import { recordHref } from "@/lib/aza/record-routes";
 
 const CATEGORIES = ["Education", "Energy", "Health", "Agriculture", "Fintech", "Sustainability", "Logistics", "Other"];
 const STAGES = [
@@ -50,7 +51,7 @@ export default function NewIdeaForm({ defaultLookingForCollaborators = false }: 
       const formData = new FormData(e.currentTarget);
       const idea = await createIdea(formData);
       router.push(
-        lookingForCollaborators ? `/growth/ideas/posted?id=${idea.id}` : `/growth/ideas/${idea.id}`
+        lookingForCollaborators ? `/growth/ideas/posted?id=${idea.id}` : recordHref("idea", idea.id)
       );
     } finally {
       setPending(false);

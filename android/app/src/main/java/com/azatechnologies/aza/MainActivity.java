@@ -11,13 +11,13 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
 
 // The app now ships as a fully static export bundled into the APK/AAB
 // (Capacitor's webDir points at the exported `out/` directory), so there is
@@ -60,7 +60,15 @@ public class MainActivity extends BridgeActivity {
         fadeIn.setInterpolator(new DecelerateInterpolator());
         fadeIn.start();
 
-        bridge.getWebView().setWebViewClient(new WebViewClient() {
+        // IMPORTANT: this must extend Capacitor's own BridgeWebViewClient, not a
+        // plain WebViewClient. BridgeWebViewClient is what intercepts
+        // https://localhost/... and serves the bundled static-export assets out
+        // of the APK via bridge.getLocalServer().shouldInterceptRequest(...). A
+        // plain WebViewClient has no such interception, so the WebView instead
+        // attempts a real network connection to localhost and fails with
+        // net::ERR_CONNECTION_REFUSED (this was the cause of the app showing a
+        // blank/broken screen on every launch).
+        bridge.getWebView().setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
@@ -71,7 +79,7 @@ public class MainActivity extends BridgeActivity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String scheme = request.getUrl().getScheme();
                 if (scheme == null) {
-                    return false;
+                    return super.shouldOverrideUrlLoading(view, request);
                 }
                 boolean isWebScheme = scheme.equals("http") || scheme.equals("https");
                 if (isWebScheme) {

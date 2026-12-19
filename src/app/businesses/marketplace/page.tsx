@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { minorToDisplay } from "@/lib/types";
 import type { MarketplaceListingType } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
@@ -87,7 +88,7 @@ export default function MarketplacePage() {
           {listings!.map((listing) => (
             <Link
               key={listing.id}
-              href={`/businesses/marketplace/${listing.id}`}
+              href={recordHref("marketplaceListing", listing.id)}
               className="card-lift flex flex-col gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-border-strong"
             >
               <div className="flex items-center justify-between gap-2">

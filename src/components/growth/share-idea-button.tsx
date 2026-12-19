@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function ShareIdeaButton({
   ideaId,
@@ -15,7 +16,7 @@ export default function ShareIdeaButton({
     e.preventDefault();
     e.stopPropagation();
 
-    const url = `${window.location.origin}/growth/ideas/${ideaId}`;
+    const url = `${window.location.origin}${recordHref("idea", ideaId)}`;
 
     if (navigator.share) {
       try {

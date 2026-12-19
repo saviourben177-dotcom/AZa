@@ -8,6 +8,7 @@ import { relativeTime } from "@/lib/types";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn, Empty } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
+import { recordHref } from "@/lib/aza/record-routes";
 
 type RequestRow = {
   id: string;
@@ -89,8 +90,8 @@ export default function MyJoinRequestsPage() {
           {requests.map((r) => {
             const href =
               r.status === "accepted"
-                ? `/businesses/team-finder/messages/${r.id}`
-                : `/businesses/team-finder/${r.idea_id}`;
+                ? recordHref("teamMessage", r.id)
+                : recordHref("team", r.idea_id);
             return (
               <li key={r.id}>
                 <Link

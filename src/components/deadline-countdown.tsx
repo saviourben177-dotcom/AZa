@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function DeadlineCountdown({
   opportunityId,
@@ -31,7 +32,7 @@ export default function DeadlineCountdown({
 
   return (
     <Link
-      href={`/opportunities/${opportunityId}`}
+      href={recordHref("opportunity", opportunityId)}
       className="flex items-center justify-between rounded-card border border-line bg-surface p-4"
     >
       <div>

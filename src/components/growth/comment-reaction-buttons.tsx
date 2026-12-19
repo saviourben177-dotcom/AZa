@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toggleCommentReaction } from "@/lib/actions/idea-comment-reactions";
 import type { CommentReaction } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 import { toast } from "sonner";
 
 export default function CommentReactionButtons({
@@ -29,7 +30,7 @@ export default function CommentReactionButtons({
 
   function handleReact(reaction: CommentReaction) {
     if (!isAuthed) {
-      router.push(`/login?next=/growth/ideas/${ideaId}`);
+      router.push(`/login?next=${encodeURIComponent(recordHref("idea", ideaId))}`);
       return;
     }
     const previous = localReaction;

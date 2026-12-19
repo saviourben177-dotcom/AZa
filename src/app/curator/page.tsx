@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { OPPORTUNITY_CATEGORY_LABELS } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 import { AppShell } from "@/components/aza/app-shell";
 import { btn, Empty, Stat } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
@@ -81,7 +82,7 @@ export default function CuratorPage() {
                 </p>
               </div>
               <div className="flex gap-3">
-                <Link href={`/curator/opportunities/${opp.id}/edit`} className={btn.secondary}>
+                <Link href={recordHref("curatorOpportunityEdit", opp.id)} className={btn.secondary}>
                   Edit
                 </Link>
                 <DeleteOpportunityButton id={opp.id} />

@@ -8,6 +8,7 @@ import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { Empty } from "@/components/aza/kit";
 import { OpportunityCard, Deadline, Tag } from "@/components/aza/ui";
+import { recordHref } from "@/lib/aza/record-routes";
 import GettingStartedCard from "@/components/aza/getting-started-card";
 import CoreStreakBadge from "@/components/aza/core-streak-badge";
 import AppGuideGate from "@/components/app-guide/app-guide-gate";
@@ -217,7 +218,7 @@ export default function HomePage() {
             {displayClosing.map((o: any) => (
               <Link
                 key={o.id}
-                href={`/opportunities/${o.id}`}
+                href={recordHref("opportunity", o.id)}
                 className={`card-lift relative flex w-[72%] shrink-0 snap-start flex-col gap-3 overflow-hidden rounded-lg border-t-4 bg-card p-4 pt-5 md:w-auto ${
                   o.daysLeft !== null && o.daysLeft <= 7 ? "border-urgent" : "border-primary"
                 }`}

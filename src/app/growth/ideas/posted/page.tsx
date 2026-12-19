@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Share2, Heart, Users } from "lucide-react";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function IdeaPostedPage() {
   const searchParams = useSearchParams();
@@ -87,7 +88,7 @@ export default function IdeaPostedPage() {
         </Link>
         {listedInTeamFinder && id && (
           <Link
-            href={`/businesses/team-finder/${id}`}
+            href={recordHref("team", id ?? "")}
             className="block text-center text-[13px] font-bold text-aza"
           >
             View in Team Finder

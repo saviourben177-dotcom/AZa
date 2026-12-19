@@ -8,6 +8,7 @@ import { IdeaCard } from "@/components/aza/idea-card";
 import { Empty, Section } from "@/components/aza/kit";
 import { OpportunityCard, PageHeader } from "@/components/aza/ui";
 import type { Opportunity, Idea } from "@/lib/aza-data";
+import { recordHref } from "@/lib/aza/record-routes";
 import { createClient } from "@/lib/supabase/client";
 import { mapDbOpportunityToPrototype, mapDbIdeaToPrototype } from "@/lib/aza/mappers";
 import type { OpportunityCategory } from "@/lib/types";
@@ -214,7 +215,7 @@ export default function SearchPage() {
               <ul className="divide-y overflow-hidden rounded-lg border">
                 {profileMatches.map((p) => (
                   <li key={p.id}>
-                    <Link href={`/u/${p.id}`} className="flex items-center gap-3 p-4 hover:bg-accent">
+                    <Link href={recordHref("profile", p.id)} className="flex items-center gap-3 p-4 hover:bg-accent">
                       {p.avatar_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img

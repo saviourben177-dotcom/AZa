@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { sendJoinRequest } from "@/lib/actions/team-finder";
+import { recordHref } from "@/lib/aza/record-routes";
 
 interface RoleOption {
   id: string;
@@ -25,10 +26,10 @@ export default function JoinRequestForm({
     startTransition(async () => {
       try {
         await sendJoinRequest(formData);
-        router.push(`/businesses/team-finder/${ideaId}?requested=1`);
+        router.push(recordHref("team", ideaId, { requested: "1" }));
       } catch (err: unknown) {
         if (err instanceof Error && err.message === "Not authenticated") {
-          router.push(`/login?next=/businesses/team-finder/${ideaId}`);
+          router.push(`/login?next=${encodeURIComponent(recordHref("team", ideaId))}`);
         }
       }
     });

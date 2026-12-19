@@ -5,6 +5,7 @@ import { BadgeCheck, Clock } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { getPerson, timeAgo, type Opportunity } from "@/lib/aza-data";
+import { recordHref } from "@/lib/aza/record-routes";
 import AvatarImg from "@/components/aza/avatar-img";
 import DefaultAvatar from "@/components/default-avatar";
 
@@ -106,7 +107,7 @@ export function PageHeader({ title, sub, action }: { title: string; sub?: string
 
 export function OpportunityCard({ o }: { o: Opportunity }) {
   return (
-    <Link href={`/opportunities/${o.id}`} className="card-lift relative flex flex-col gap-3 overflow-hidden rounded-lg border bg-card p-4 pt-5">
+    <Link href={recordHref("opportunity", o.id)} className="card-lift relative flex flex-col gap-3 overflow-hidden rounded-lg border bg-card p-4 pt-5">
       <span aria-hidden className={cn("absolute inset-x-0 top-0 h-1", o.daysLeft !== null && o.daysLeft <= 7 ? "bg-urgent" : "bg-primary")} />
       <div className="flex min-w-0 items-start gap-3">
         <span className="emboss grid size-10 shrink-0 place-items-center rounded-md border font-display text-sm font-bold">
@@ -152,7 +153,7 @@ export function AuthorLine({
 }) {
   const mock = name ? null : getPerson(id);
   const displayName = name ?? mock?.name ?? "Aza user";
-  const href = currentUserId && currentUserId === id ? "/profile" : `/u/${id}`;
+  const href = currentUserId && currentUserId === id ? "/profile" : recordHref("profile", id);
 
   return (
     <div className="flex min-w-0 items-center gap-3">

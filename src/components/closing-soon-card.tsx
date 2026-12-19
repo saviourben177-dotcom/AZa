@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { Opportunity } from "@/lib/types";
 import { daysUntil } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function ClosingSoonCard({ opportunity }: { opportunity: Opportunity }) {
   const days = daysUntil(opportunity.deadline);
 
   return (
     <Link
-      href={`/opportunities/${opportunity.id}`}
+      href={recordHref("opportunity", opportunity.id)}
       className="block w-36 shrink-0 rounded-card border border-line bg-surface p-3"
     >
       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-paper-dim text-[13px] font-bold text-ink/50">

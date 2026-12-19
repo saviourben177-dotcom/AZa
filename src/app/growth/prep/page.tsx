@@ -8,6 +8,7 @@ import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
+import { recordHref } from "@/lib/aza/record-routes";
 import CoinBadge from "@/components/aza/coin-badge";
 import { resolveFieldIcon } from "./field-icon";
 import { suggestGrowthDefaults } from "@/lib/growth-personalization";
@@ -87,7 +88,7 @@ export default function PrepPage() {
             return (
               <Link
                 key={field.id}
-                href={`/growth/prep/${field.slug}`}
+                href={recordHref("prepField", field.slug)}
                 className={`card-lift flex items-center gap-3 rounded-lg border bg-card p-4 ${
                   isSuggested ? "border-primary" : ""
                 }`}

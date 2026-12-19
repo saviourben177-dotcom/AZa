@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createIdeaComment } from "@/lib/actions/idea-comments";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function ReplyForm({
   ideaId,
@@ -23,7 +24,7 @@ export default function ReplyForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!isAuthed) {
-      router.push(`/login?next=/growth/ideas/${ideaId}`);
+      router.push(`/login?next=${encodeURIComponent(recordHref("idea", ideaId))}`);
       return;
     }
     const trimmed = value.trim();

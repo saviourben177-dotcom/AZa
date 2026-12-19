@@ -8,6 +8,7 @@ import { Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
+import { recordHref } from "@/lib/aza/record-routes";
 
 type Row = {
   conversationId: string;
@@ -117,7 +118,7 @@ export default function MessagesInboxPage() {
           {rows.map((r) => (
             <li key={r.conversationId}>
               <Link
-                href={`/messages/${r.conversationId}`}
+                href={recordHref("conversation", r.conversationId)}
                 className="flex items-center gap-3 p-4 hover:bg-accent"
               >
                 {r.avatarUrl ? (

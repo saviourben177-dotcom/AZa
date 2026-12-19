@@ -3,6 +3,7 @@ import { Clock, Lock, BookOpen } from "lucide-react";
 import { Tag } from "@/components/aza/ui";
 import { Progress } from "@/components/aza/kit";
 import type { Tables } from "@/lib/supabase/database.types";
+import { recordHref } from "@/lib/aza/record-routes";
 
 const SOURCE_LABEL: Record<string, string> = {
   doab: "Open Textbook",
@@ -34,7 +35,7 @@ export default function CourseCard({
   progressPercent: number | null;
   isCompleted: boolean;
 }) {
-  const href = `/growth/courses/${course.id}`;
+  const href = recordHref("course", course.id);
 
   return (
     <Link href={href} className="card-lift relative flex flex-col gap-3 overflow-hidden rounded-lg border bg-card p-4">

@@ -6,6 +6,7 @@ import { BadgeCheck } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn, Empty, Stars } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
+import { recordHref } from "@/lib/aza/record-routes";
 import { createClient } from "@/lib/supabase/client";
 
 type ViewBusiness = {
@@ -109,7 +110,7 @@ export default function BusinessDirectoryPage() {
           {list.map((b) => (
             <Link
               key={b.id}
-              href={`/businesses/directory/${b.id}`}
+              href={recordHref("business", b.id)}
               className="card-lift flex flex-col gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-border-strong"
             >
               <div className="flex items-center gap-3">

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Idea } from "@/lib/aza-data";
 import { toggleUpvote, toggleSaveIdea } from "@/lib/actions/ideas";
+import { recordHref } from "@/lib/aza/record-routes";
 import { AuthorLine, Tag } from "./ui";
 import { ReportButton } from "./report";
 
@@ -23,7 +24,7 @@ export function IdeaActions({ idea, full, isAuthed }: { idea: Idea; full?: boole
   const router = useRouter();
   const isRealIdea = idea.isUpvoted !== undefined; // real ideas always set this via the mapper
 
-  const nextUrl = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : `/growth/ideas/${idea.id}`;
+  const nextUrl = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : recordHref("idea", idea.id);
   const btn = "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground";
 
   function handleUpvote() {
@@ -78,7 +79,7 @@ export function IdeaActions({ idea, full, isAuthed }: { idea: Idea; full?: boole
         <span className="tabular">{upvotes}</span>
       </button>
       {!full && (
-        <Link href={`/growth/ideas/${idea.id}`} className={btn} aria-label="Comments">
+        <Link href={recordHref("idea", idea.id)} className={btn} aria-label="Comments">
           <MessageCircle className="size-4" strokeWidth={2} />
           <span className="tabular">{countComments(idea)}</span>
         </Link>
@@ -91,7 +92,7 @@ export function IdeaActions({ idea, full, isAuthed }: { idea: Idea; full?: boole
         aria-label="Share"
         className={btn}
         onClick={() => {
-          navigator.clipboard?.writeText(`${(typeof window !== "undefined" ? window.location.origin : "")}/growth/ideas/${idea.id}`);
+          navigator.clipboard?.writeText(`${(typeof window !== "undefined" ? window.location.origin : "")}${recordHref("idea", idea.id)}`);
           toast.success("Link copied");
         }}
       >
@@ -118,7 +119,7 @@ export function IdeaCard({ idea, currentUserId }: { idea: Idea; currentUserId?: 
       <div>
         <Tag tone="primary" icon={<Target className="size-3.5" strokeWidth={2} />}>{idea.ask}</Tag>
       </div>
-      <Link href={`/growth/ideas/${idea.id}`}
+      <Link href={recordHref("idea", idea.id)}
         className="line-clamp-4 rounded-md text-base leading-relaxed text-foreground"
       >
         {idea.pitch}

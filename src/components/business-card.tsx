@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { recordHref } from "@/lib/aza/record-routes";
 import type { Business } from "@/lib/types";
 import SaveBusinessButton from "@/components/save-business-button";
 import VerifiedBadge from "@/components/verified-badge";
@@ -19,7 +20,7 @@ export default function BusinessCard({
 }) {
   return (
     <div className="flex gap-3.5 rounded-card border border-line-strong bg-surface p-4 shadow-card">
-      <Link href={`/businesses/directory/${business.id}`} className="h-16 w-16 shrink-0 overflow-hidden rounded-card-sm bg-aza-light">
+      <Link href={recordHref("business", business.id)} className="h-16 w-16 shrink-0 overflow-hidden rounded-card-sm bg-aza-light">
         {business.logo_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -36,7 +37,7 @@ export default function BusinessCard({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
-          <Link href={`/businesses/directory/${business.id}`} className="min-w-0 flex-1">
+          <Link href={recordHref("business", business.id)} className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <p className="truncate font-display text-[15px] font-bold text-ink">
                 {business.name}

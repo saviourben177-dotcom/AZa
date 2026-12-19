@@ -8,6 +8,7 @@ import { BackLink, Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
+import { recordHref } from "@/lib/aza/record-routes";
 
 type FollowedProfile = { id: string | null; full_name: string | null; avatar_url: string | null };
 
@@ -59,9 +60,9 @@ export default function FollowingPage() {
         <Empty title="You're not following anyone yet" sub="Follow people from their profile." />
       ) : (
         <ul className="divide-y overflow-hidden rounded-lg border">
-          {profiles.map((p) => (
+          {profiles.filter((p) => p.id).map((p) => (
             <li key={p.id}>
-              <Link href={`/u/${p.id}`} className="flex items-center gap-3 p-4 hover:bg-accent">
+              <Link href={recordHref("profile", p.id as string)} className="flex items-center gap-3 p-4 hover:bg-accent">
                 {p.avatar_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img

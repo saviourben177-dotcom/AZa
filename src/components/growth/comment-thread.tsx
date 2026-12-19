@@ -6,6 +6,7 @@ import DeleteCommentButton from "@/components/growth/delete-comment-button";
 import CommentReactionButtons from "@/components/growth/comment-reaction-buttons";
 import ReplyForm from "@/components/growth/reply-form";
 import type { CommentReaction, IdeaComment } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 
 interface CommenterInfo {
   full_name: string | null;
@@ -41,7 +42,7 @@ export default function CommentThread({
           name={commenter?.full_name ?? "Aza user"}
           avatarUrl={commenter?.avatar_url}
           createdAt={comment.created_at}
-          profileHref={currentUserId === comment.user_id ? "/profile" : `/u/${comment.user_id}`}
+          profileHref={currentUserId === comment.user_id ? "/profile" : recordHref("profile", comment.user_id)}
         />
         {currentUserId === comment.user_id && <DeleteCommentButton commentId={comment.id} ideaId={ideaId} />}
       </div>
@@ -97,7 +98,7 @@ export default function CommentThread({
                         name={replyCommenter?.full_name ?? "Aza user"}
                         avatarUrl={replyCommenter?.avatar_url}
                         createdAt={reply.created_at}
-                        profileHref={currentUserId === reply.user_id ? "/profile" : `/u/${reply.user_id}`}
+                        profileHref={currentUserId === reply.user_id ? "/profile" : recordHref("profile", reply.user_id)}
                       />
                       {currentUserId === reply.user_id && (
                         <DeleteCommentButton commentId={reply.id} ideaId={ideaId} />

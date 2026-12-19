@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { startOrOpenConversation } from "@/lib/actions/messages";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function MessageButton({ targetUserId }: { targetUserId: string }) {
   const router = useRouter();
@@ -14,10 +15,10 @@ export default function MessageButton({ targetUserId }: { targetUserId: string }
     startTransition(async () => {
       try {
         const result = await startOrOpenConversation(targetUserId);
-        router.push(`/messages/${result.conversationId}`);
+        router.push(recordHref("conversation", result.conversationId));
       } catch (err) {
         if (err instanceof Error && err.message.startsWith("Not authenticated")) {
-          router.push(`/login?next=/u/${targetUserId}`);
+          router.push(`/login?next=${encodeURIComponent(recordHref("profile", targetUserId))}`);
           return;
         }
         setError("Couldn't open the conversation. Please try again.");

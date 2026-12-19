@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn, Empty } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
+import { recordHref } from "@/lib/aza/record-routes";
 
 const ROLE_FILTERS = ["All", "Developer", "Designer", "Marketing", "AI/ML", "Finance"];
 
@@ -121,7 +122,7 @@ export default function TeamFinderPage() {
             return (
               <Link
                 key={idea.id}
-                href={`/businesses/team-finder/${idea.id}`}
+                href={recordHref("team", idea.id)}
                 className="card-lift flex flex-col gap-2 rounded-lg border bg-card p-4 transition-colors hover:border-border-strong"
               >
                 <p className="text-xs font-bold uppercase tracking-wide text-primary-strong">

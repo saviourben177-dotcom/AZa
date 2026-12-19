@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createIdeaComment } from "@/lib/actions/idea-comments";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function CommentForm({ ideaId, isAuthed }: { ideaId: string; isAuthed: boolean }) {
   const [value, setValue] = useState("");
@@ -14,7 +15,7 @@ export default function CommentForm({ ideaId, isAuthed }: { ideaId: string; isAu
   if (!isAuthed) {
     return (
       <button
-        onClick={() => router.push(`/login?next=/growth/ideas/${ideaId}`)}
+        onClick={() => router.push(`/login?next=${encodeURIComponent(recordHref("idea", ideaId))}`)}
         className="w-full rounded-card-sm border border-line-strong bg-surface px-4 py-3 text-left text-[13.5px] text-ink/45"
       >
         Log in to leave a comment

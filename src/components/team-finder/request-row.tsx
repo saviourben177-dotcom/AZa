@@ -4,6 +4,7 @@ import { useTransition, useState } from "react";
 import Link from "next/link";
 import { respondToJoinRequest } from "@/lib/actions/team-finder";
 import { relativeTime } from "@/lib/types";
+import { recordHref } from "@/lib/aza/record-routes";
 
 export default function RequestRow({
   requestId,
@@ -52,7 +53,7 @@ export default function RequestRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             {requesterId ? (
-              <Link href={`/u/${requesterId}`} className="truncate text-[13.5px] font-bold text-ink">
+              <Link href={recordHref("profile", requesterId)} className="truncate text-[13.5px] font-bold text-ink">
                 {requesterName}
               </Link>
             ) : (
@@ -88,7 +89,7 @@ export default function RequestRow({
               Decline
             </button>
             <Link
-              href={`/businesses/team-finder/messages/${requestId}`}
+              href={recordHref("teamMessage", requestId)}
               className="flex items-center justify-center rounded-card-sm border border-line-strong bg-surface px-3.5 text-ink/50"
               aria-label="Message"
             >

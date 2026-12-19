@@ -16,6 +16,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/aza/app-shell";
 import { Tile } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
+import { recordHref } from "@/lib/aza/record-routes";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
@@ -329,7 +330,7 @@ function Team() {
               </div>
             </div>
             <Link
-              href={`/businesses/team-finder/${idea.id}`}
+              href={recordHref("team", idea.id)}
               className="inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-semibold text-foreground hover:bg-accent"
             >
               View
@@ -396,7 +397,7 @@ function Listings() {
       {businesses.map((b) => (
         <Link
           key={b.id}
-          href={`/businesses/directory/${b.id}`}
+          href={recordHref("business", b.id)}
           className="rounded-lg border bg-card p-4 transition-colors hover:border-border-strong"
         >
           <p className="font-semibold text-foreground">{b.name}</p>
