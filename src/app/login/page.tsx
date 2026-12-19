@@ -36,6 +36,11 @@ function LoginForm() {
         <TextField label="Email" name="email" type="email" required />
         <TextField label="Password" name="password" type="password" required />
       </Form>
+      <p className="mt-3 text-sm">
+        <Link href="/forgot-password" className="font-medium text-muted-foreground hover:text-foreground hover:underline">
+          Forgot password?
+        </Link>
+      </p>
       <p className="mt-6 text-sm text-foreground">
         New here?{" "}
         <Link href="/signup" className="font-bold text-primary-strong hover:underline">

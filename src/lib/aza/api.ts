@@ -4,6 +4,11 @@ import { createClient } from "@/lib/supabase/client";
 import { releaseCurrentPushToken } from "@/lib/use-push-notifications";
 import type { Database } from "@/lib/supabase/database.types";
 
+// Custom URL scheme the Android app registers (see
+// android/app/src/main/AndroidManifest.xml) so Supabase auth emails can link
+// straight back into the app instead of a web page that doesn't exist.
+export const AUTH_DEEP_LINK = "aza://auth-callback";
+
 type Payload = Record<string, FormDataEntryValue>;
 export type ReportType = "post" | "comment" | "message" | "opportunity" | "business" | "idea" | "idea_comment";
 export type NewReport = {
@@ -40,8 +45,31 @@ export const api = {
           data: {
             full_name: String(d.name ?? ""),
           },
+          emailRedirectTo: AUTH_DEEP_LINK,
         },
       });
+      if (error) throw new Error(error.message);
+    }
+    return d;
+  },
+
+  requestPasswordReset: async (d: Payload) => {
+    const supabase = createClient();
+    const email = String(d.email ?? "");
+    if (email) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: AUTH_DEEP_LINK,
+      });
+      if (error) throw new Error(error.message);
+    }
+    return d;
+  },
+
+  updatePassword: async (d: Payload) => {
+    const supabase = createClient();
+    const password = String(d.password ?? "");
+    if (password) {
+      const { error } = await supabase.auth.updateUser({ password });
       if (error) throw new Error(error.message);
     }
     return d;

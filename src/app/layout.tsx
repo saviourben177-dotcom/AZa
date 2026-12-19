@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Sora, Manrope, Inter } from "next/font/google";
 import "./globals.css";
 import PushNotificationsMount from "@/components/push-notifications-mount";
+import DeepLinkMount from "@/components/deep-link-mount";
 import PushPermissionBanner from "@/components/push-permission-banner";
 import ServiceWorkerRegister from "@/components/sw-register";
 import DailyCheckinMount from "@/components/daily-checkin-mount";
@@ -74,6 +75,7 @@ export default function RootLayout({
         <ThemeInit />
         <ServiceWorkerRegister />
         <PushNotificationsMount />
+        <DeepLinkMount />
         <PushPermissionBanner />
         <DailyCheckinMount />
         {children}
