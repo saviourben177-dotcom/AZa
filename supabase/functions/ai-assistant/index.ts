@@ -35,6 +35,7 @@
 //   GROQ_API_KEY
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { handleCorsPreflight, withCors } from "../_shared/cors.ts";
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 // Same model names/comment as the original src/lib/groq.ts — kept in sync.
@@ -505,11 +506,14 @@ async function getAuthedUser(req: Request) {
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: withCors({ "Content-Type": "application/json" }),
   });
 }
 
 Deno.serve(async (req: Request) => {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
   }

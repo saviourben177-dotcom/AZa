@@ -15,15 +15,19 @@
 // set manually): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { handleCorsPreflight, withCors } from "../_shared/cors.ts";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: withCors({ "Content-Type": "application/json" }),
   });
 }
 
 Deno.serve(async (req: Request) => {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
   }

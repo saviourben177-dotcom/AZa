@@ -28,15 +28,19 @@ import {
   HeadingLevel,
   LevelFormat,
 } from "npm:docx@9";
+import { handleCorsPreflight, withCors } from "../_shared/cors.ts";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: withCors({ "Content-Type": "application/json" }),
   });
 }
 
 Deno.serve(async (req: Request) => {
+  const preflight = handleCorsPreflight(req);
+  if (preflight) return preflight;
+
   if (req.method !== "GET") {
     return json({ error: "Method not allowed" }, 405);
   }
@@ -93,10 +97,13 @@ Deno.serve(async (req: Request) => {
   const buffer = await Packer.toBuffer(doc);
 
   return new Response(new Uint8Array(buffer), {
-    headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "Content-Disposition": `attachment; filename="${filenameBase}.docx"`,
-    },
+    headers: withCors(
+      {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Disposition": `attachment; filename="${filenameBase}.docx"`,
+      },
+      { "Access-Control-Expose-Headers": "Content-Disposition" }
+    ),
   });
 });
 
