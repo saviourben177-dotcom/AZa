@@ -22,6 +22,7 @@ export async function createBusinessTool(formData: FormData) {
 
 export async function deleteBusinessTool(id: string) {
   const supabase = createClient();
-  await supabase.from("business_tools").delete().eq("id", id);
+  const { error } = await supabase.from("business_tools").delete().eq("id", id);
+  if (error) throw new Error(error.message);
   // revalidatePath("/businesses/tools"), revalidatePath("/curator/tools") removed — caller refetches/updates local state after a successful mutation.
 }

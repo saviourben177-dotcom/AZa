@@ -114,8 +114,10 @@ export async function listCvDocuments(): Promise<CvDocument[]> {
 
 export async function deleteCvDocument(documentId: string, storagePath: string) {
   const { supabase, user } = await requireUser();
-  await supabase.storage.from("user-documents").remove([storagePath]);
-  await supabase.from("cv_documents").delete().eq("id", documentId).eq("user_id", user.id);
+  const { error: storageError } = await supabase.storage.from("user-documents").remove([storagePath]);
+  if (storageError) throw new Error(storageError.message);
+  const { error } = await supabase.from("cv_documents").delete().eq("id", documentId).eq("user_id", user.id);
+  if (error) throw new Error(error.message);
   // revalidatePath("/profile/cv") removed — no server cache in a static export.
 }
 

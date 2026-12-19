@@ -20,10 +20,9 @@ export async function createListing(formData: FormData) {
     const ext = imageFile.name.split(".").pop();
     const path = `${user.id}/${Date.now()}.${ext}`;
     const { error: uploadError } = await supabase.storage.from("marketplace-images").upload(path, imageFile);
-    if (!uploadError) {
-      const { data } = supabase.storage.from("marketplace-images").getPublicUrl(path);
-      imageUrl = data.publicUrl;
-    }
+    if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+    const { data } = supabase.storage.from("marketplace-images").getPublicUrl(path);
+    imageUrl = data.publicUrl;
   }
 
   const { error } = await supabase.from("marketplace_listings").insert({
@@ -57,6 +56,7 @@ export async function updateListingStatus(id: string, status: "active" | "sold" 
 
 export async function deleteListing(id: string) {
   const supabase = createClient();
-  await supabase.from("marketplace_listings").delete().eq("id", id);
+  const { error } = await supabase.from("marketplace_listings").delete().eq("id", id);
+  if (error) throw new Error(error.message);
   // Caller is responsible for refetching/updating its own local state after this.
 }

@@ -27,10 +27,9 @@ export async function createIdea(formData: FormData) {
     const ext = imageFile.name.split(".").pop();
     const path = `${user.id}/${Date.now()}.${ext}`;
     const { error: uploadError } = await supabase.storage.from("idea-images").upload(path, imageFile);
-    if (!uploadError) {
-      const { data: publicUrlData } = supabase.storage.from("idea-images").getPublicUrl(path);
-      imageUrl = publicUrlData.publicUrl;
-    }
+    if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}`);
+    const { data: publicUrlData } = supabase.storage.from("idea-images").getPublicUrl(path);
+    imageUrl = publicUrlData.publicUrl;
   }
 
   const rawLinkUrl = (formData.get("link_url") as string)?.trim();
@@ -109,9 +108,17 @@ export async function deleteIdea(ideaId: string, redirectTo: string = "/growth/i
   if (!user) throw new Error("Not authenticated");
 
   // Only the idea's own author may delete it. Scoping the delete with
-  // .eq("user_id", user.id) means the query matches zero rows (and silently
-  // does nothing) for anyone else, rather than deleting someone else's post.
-  await supabase.from("ideas").delete().eq("id", ideaId).eq("user_id", user.id);
+  // .eq("user_id", user.id) means the query matches zero rows for anyone
+  // else, rather than deleting someone else's post — but that also means
+  // a blocked/missing delete looks identical to a successful one unless we
+  // check the error and the affected row count below.
+  const { error, count } = await supabase
+    .from("ideas")
+    .delete({ count: "exact" })
+    .eq("id", ideaId)
+    .eq("user_id", user.id);
+  if (error) throw new Error(error.message);
+  if (!count) throw new Error("Could not delete this idea — it may not belong to you");
   // Caller is responsible for refetching/updating its own local state after this,
   // and for navigating to `redirectTo` on success.
   return redirectTo;

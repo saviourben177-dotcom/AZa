@@ -26,6 +26,7 @@ export async function createIncubator(formData: FormData) {
 
 export async function deleteIncubator(id: string) {
   const supabase = createClient();
-  await supabase.from("incubators").delete().eq("id", id);
+  const { error } = await supabase.from("incubators").delete().eq("id", id);
+  if (error) throw new Error(error.message);
   // Caller is responsible for refetching/updating its own local state after this.
 }

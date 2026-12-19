@@ -91,11 +91,15 @@ export default function SettingsForm({ initialIsPublic }: { initialIsPublic: boo
             className={btn.danger}
             onClick={async () => {
               if (confirm("Delete your account? This can't be undone.")) {
-                await api.deleteAccount();
-                toast.success("Account deleted");
-                // Replace, not push — a deleted account's pages shouldn't
-                // be reachable by pressing back.
-                router.replace("/");
+                try {
+                  await api.deleteAccount();
+                  toast.success("Account deleted");
+                  // Replace, not push — a deleted account's pages shouldn't
+                  // be reachable by pressing back.
+                  router.replace("/");
+                } catch {
+                  toast.error("Could not delete your account. Please try again.");
+                }
               }
             }}
           >

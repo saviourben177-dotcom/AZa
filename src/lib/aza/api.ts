@@ -1,4 +1,5 @@
 import { askGrowthAssistant, generateBusinessPlan } from "./ai.functions";
+import { tailorCvForOpportunityId } from "@/lib/actions/cv-generate";
 import { createClient } from "@/lib/supabase/client";
 import { releaseCurrentPushToken } from "@/lib/use-push-notifications";
 import type { Database } from "@/lib/supabase/database.types";
@@ -58,29 +59,29 @@ export const api = {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user) {
-      await supabase
-        .from("profiles")
-        .update({
+    if (!user) throw new Error("Not authenticated");
+
+    const { error, count } = await supabase
+      .from("profiles")
+      .update(
+        {
           onboarding_completed: true,
           full_name: d.name ? String(d.name) : undefined,
           job_title: d.role ? String(d.role) : undefined,
           exact_location: d.location ? String(d.location) : undefined,
-        })
-        .eq("id", user.id);
-    }
+        },
+        { count: "exact" }
+      )
+      .eq("id", user.id);
+    if (error) throw new Error(error.message);
+    if (!count) throw new Error("Could not save your profile — please try again");
     return d;
   },
 
   deleteAccount: async () => {
     const supabase = createClient();
-    try {
-      await supabase.functions.invoke("account-delete", { method: "POST" });
-    } catch {
-      // ignore — same best-effort behavior as before (the old route's
-      // response was never awaited for its result either; sign-out below
-      // ends the session locally regardless)
-    }
+    const { error } = await supabase.functions.invoke("account-delete", { method: "POST" });
+    if (error) throw new Error(error.message);
     await releaseCurrentPushToken();
     await supabase.auth.signOut();
     return true;
@@ -125,7 +126,15 @@ export const api = {
   },
 
   tailorCv: async (opportunityId: string) => {
-    return { opportunityId, summary: "Tailored summary generated successfully" };
+    const result = await tailorCvForOpportunityId(opportunityId);
+    if (!result.ok) {
+      throw new Error(
+        result.reason === "no-base-cv"
+          ? "Generate your base CV first, then try tailoring it for this opportunity."
+          : "Could not generate tailored CV"
+      );
+    }
+    return { opportunityId, summary: "Tailored CV generated successfully" };
   },
 
   updateSettings: async (d: Payload) => {
@@ -150,18 +159,20 @@ export const api = {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user) {
-      if (saved) {
-        await supabase
-          .from("saved_opportunities")
-          .insert({ user_id: user.id, opportunity_id: id });
-      } else {
-        await supabase
-          .from("saved_opportunities")
-          .delete()
-          .eq("user_id", user.id)
-          .eq("opportunity_id", id);
-      }
+    if (!user) throw new Error("Not authenticated");
+
+    if (saved) {
+      const { error } = await supabase
+        .from("saved_opportunities")
+        .insert({ user_id: user.id, opportunity_id: id });
+      if (error) throw new Error(error.message);
+    } else {
+      const { error } = await supabase
+        .from("saved_opportunities")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("opportunity_id", id);
+      if (error) throw new Error(error.message);
     }
     return { id, saved };
   },
@@ -171,19 +182,20 @@ export const api = {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user) {
-      const validStatus = (["saved", "applied", "interviewing", "rejected", "accepted"].includes(status.toLowerCase())
-        ? status.toLowerCase()
-        : "saved") as any;
-      await supabase.from("saved_opportunities").upsert(
-        {
-          user_id: user.id,
-          opportunity_id: id,
-          status: validStatus,
-        },
-        { onConflict: "user_id,opportunity_id" },
-      );
-    }
+    if (!user) throw new Error("Not authenticated");
+
+    const validStatus = (["saved", "applied", "interviewing", "rejected", "accepted"].includes(status.toLowerCase())
+      ? status.toLowerCase()
+      : "saved") as any;
+    const { error } = await supabase.from("saved_opportunities").upsert(
+      {
+        user_id: user.id,
+        opportunity_id: id,
+        status: validStatus,
+      },
+      { onConflict: "user_id,opportunity_id" },
+    );
+    if (error) throw new Error(error.message);
     return { id, status };
   },
 
@@ -283,17 +295,18 @@ export const api = {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user) {
-      await supabase.from("business_ratings").upsert(
-        {
-          business_id: id,
-          user_id: user.id,
-          stars,
-          comment,
-        },
-        { onConflict: "business_id,user_id" },
-      );
-    }
+    if (!user) throw new Error("Not authenticated");
+
+    const { error } = await supabase.from("business_ratings").upsert(
+      {
+        business_id: id,
+        user_id: user.id,
+        stars,
+        comment,
+      },
+      { onConflict: "business_id,user_id" },
+    );
+    if (error) throw new Error(error.message);
     return { id, stars, comment };
   },
 

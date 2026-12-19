@@ -114,6 +114,7 @@ export async function removeUserSkill(skillId: string) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  await supabase.from("user_skills").delete().eq("user_id", user.id).eq("skill_id", skillId);
+  const { error } = await supabase.from("user_skills").delete().eq("user_id", user.id).eq("skill_id", skillId);
+  if (error) throw new Error(error.message);
   // Caller is now responsible for refetching/updating local state after a successful mutation.
 }
