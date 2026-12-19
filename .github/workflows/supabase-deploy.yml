@@ -1,0 +1,90 @@
+name: Supabase Deploy
+
+# Batch 6, step 4: deploy pipeline for Supabase migrations + Edge
+# Functions. Deliberately workflow_dispatch-only — this does NOT run on
+# every push, so nothing deploys to the live project until it's manually
+# triggered by someone who trusts it. Separate file from build-aab.yml,
+# which is untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: 'Type "deploy" to confirm this will push migrations and Edge Functions to the LIVE Supabase project.'
+        required: true
+        default: ''
+
+jobs:
+  check-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm the person meant it
+        run: |
+          if [ "${{ github.event.inputs.confirm_production }}" != "deploy" ]; then
+            echo "::error::confirm_production input must be exactly 'deploy' to proceed. Nothing was deployed."
+            exit 1
+          fi
+
+      - name: Check required repo secrets are present
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          missing=0
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD; do
+            value="${!name}"
+            if [ -z "$value" ]; then
+              echo "::error::Missing required repo secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then
+            echo "::error::Add the missing secret(s) under Settings > Secrets and variables > Actions, then re-run."
+            exit 1
+          fi
+          echo "All required repo secrets are present."
+
+  deploy:
+    needs: check-secrets
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      # Set once at job level (official pattern, see
+      # supabase.com/docs/guides/cli/managing-environments): every step
+      # below needs the access token, and db push additionally needs the
+      # DB password to connect non-interactively.
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link Supabase project
+        run: supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
+
+      - name: Check GROQ_API_KEY is set on the Supabase project
+        run: |
+          if ! supabase secrets list | grep -q "GROQ_API_KEY"; then
+            echo "::error::GROQ_API_KEY is not set as an Edge Function secret on this Supabase project. Set it with: supabase secrets set GROQ_API_KEY=<key> --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}"
+            exit 1
+          fi
+          echo "GROQ_API_KEY is present (value not printed)."
+
+      - name: Push database migrations
+        # --yes: CLI v3+ asks for confirmation before any hosted-project
+        # change and fails in CI unless told --yes. --remote: db push can
+        # also run against a local stack; --remote targets the project
+        # linked above instead. (Both required since Supabase CLI v3,
+        # released 2026-11-02 — see supabase.com/docs/guides/local-development/cli/migrating-to-v3.)
+        run: supabase db push --yes --remote
+
+      - name: Deploy Edge Functions
+        # functions deploy always targets the linked project and needs no
+        # --remote, but it's still a hosted mutation, so it still needs
+        # --yes under CLI v3+ to run unattended in CI.
+        run: supabase functions deploy --yes

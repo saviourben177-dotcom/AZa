@@ -491,7 +491,7 @@ async function getAuthedUser(req: Request) {
   }
 
   const authHeader = req.headers.get("Authorization") ?? req.headers.get("authorization");
-  if (!authHeader) return null;
+  if (!authHeader) return { user: null, supabase: null };
 
   const supabase = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: authHeader } },
@@ -500,7 +500,39 @@ async function getAuthedUser(req: Request) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return user ?? null;
+  return { user: user ?? null, supabase };
+}
+
+// ---------------------------------------------------------------------
+// Batch 6, step 5: rate limiting + payload size validation.
+//
+// Every action here requires a logged-in user already (see the 401 check
+// below), so rate limiting is per-user only — there's no anonymous caller
+// to also cap by IP. The actual counting happens in Postgres
+// (check_ai_assistant_rate_limit, added in
+// 20261219201900_ai_assistant_rate_limit.sql) so it's correct across
+// concurrent Edge Function instances; an in-memory counter here would
+// reset per-instance and under-count.
+//
+// Payload size: reject oversized bodies before they're JSON.parse'd or
+// handed to Groq. extractCredentialFromImage legitimately carries a
+// base64 image data URL, so it gets a larger ceiling; every other action
+// is plain JSON strings and gets a much smaller one.
+const MAX_BODY_BYTES = 8 * 1024 * 1024; // hard ceiling for any request (covers a base64 image)
+const MAX_NON_IMAGE_BODY_BYTES = 50 * 1024; // ceiling for actions that don't carry an image
+
+async function checkRateLimit(supabase: ReturnType<typeof createClient>): Promise<boolean> {
+  const { data, error } = await supabase.rpc("check_ai_assistant_rate_limit", {
+    p_max_requests: 20,
+    p_window_seconds: 60,
+  });
+  if (error) {
+    // Fail closed: if we can't confirm the caller is under the limit,
+    // don't let the request through to the (costly, external) Groq call.
+    console.error("[ai-assistant] rate limit check failed:", error.message);
+    return false;
+  }
+  return data === true;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -518,26 +550,43 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Method not allowed" }, 405);
   }
 
-  let user;
+  let user, supabase;
   try {
-    user = await getAuthedUser(req);
+    ({ user, supabase } = await getAuthedUser(req));
   } catch (err) {
     console.error("[ai-assistant] auth check failed:", err instanceof Error ? err.message : err);
     return json({ error: "Server misconfigured" }, 500);
   }
 
-  if (!user) {
+  if (!user || !supabase) {
     return json({ error: "Unauthorized" }, 401);
+  }
+
+  // Payload size validation — before JSON.parse, so an oversized body
+  // never reaches parsing or any downstream Groq call.
+  const rawBody = await req.text();
+  const bodyBytes = new TextEncoder().encode(rawBody).length;
+  if (bodyBytes > MAX_BODY_BYTES) {
+    return json({ error: "Request body too large" }, 413);
   }
 
   let body: { action?: string; payload?: unknown };
   try {
-    body = await req.json();
+    body = JSON.parse(rawBody);
   } catch {
     return json({ error: "Invalid JSON body" }, 400);
   }
 
   const { action, payload } = body;
+
+  if (action !== "extractCredentialFromImage" && bodyBytes > MAX_NON_IMAGE_BODY_BYTES) {
+    return json({ error: "Request body too large for this action" }, 413);
+  }
+
+  const underLimit = await checkRateLimit(supabase);
+  if (!underLimit) {
+    return json({ error: "Too many requests — please slow down and try again shortly." }, 429);
+  }
 
   try {
     switch (action) {
