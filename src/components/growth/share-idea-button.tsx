@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { recordHref } from "@/lib/aza/record-routes";
 
 export default function ShareIdeaButton({
   ideaId,
@@ -16,11 +15,13 @@ export default function ShareIdeaButton({
     e.preventDefault();
     e.stopPropagation();
 
-    const url = `${window.location.origin}${recordHref("idea", ideaId)}`;
+    // There's no public web domain for this app, so don't build a link —
+    // share the idea itself (title + a short reference) instead.
+    const text = `Check out "${title}" on Aza`;
 
     if (navigator.share) {
       try {
-        await navigator.share({ title, url });
+        await navigator.share({ title, text });
       } catch {
         // user cancelled the share sheet — no-op
       }
@@ -28,7 +29,7 @@ export default function ShareIdeaButton({
     }
 
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

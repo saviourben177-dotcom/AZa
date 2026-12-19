@@ -91,9 +91,27 @@ export function IdeaActions({ idea, full, isAuthed }: { idea: Idea; full?: boole
         type="button"
         aria-label="Share"
         className={btn}
-        onClick={() => {
-          navigator.clipboard?.writeText(`${(typeof window !== "undefined" ? window.location.origin : "")}${recordHref("idea", idea.id)}`);
-          toast.success("Link copied");
+        onClick={async () => {
+          // No public web domain for this app — share the idea's own text
+          // instead of a link that would be dead outside the app.
+          const snippet = idea.pitch.length > 140 ? `${idea.pitch.slice(0, 140)}…` : idea.pitch;
+          const text = `Check out "${snippet}" on Aza`;
+
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: "Aza idea", text });
+            } catch {
+              // user cancelled the share sheet — no-op
+            }
+            return;
+          }
+
+          try {
+            await navigator.clipboard?.writeText(text);
+            toast.success("Copied to clipboard");
+          } catch {
+            // clipboard unavailable — silently ignore, nothing to fall back to
+          }
         }}
       >
         <Share2 className="size-4" strokeWidth={2} />

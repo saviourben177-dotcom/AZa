@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
 import { PushNotifications } from "@capacitor/push-notifications";
@@ -62,6 +63,8 @@ export async function releaseCurrentPushToken(): Promise<void> {
 }
 
 export function usePushNotifications() {
+  const router = useRouter();
+
   useEffect(() => {
     const supabase = createClient();
 
@@ -301,6 +304,22 @@ export function usePushNotifications() {
       }
     );
 
+    // Fires when the user taps a notification (including from background or
+    // a cold start). The send-push edge function puts the target route in
+    // the FCM data payload as `link_path` (see supabase/functions/send-push)
+    // — read it back and hand it to the Next router so the tap lands on the
+    // right screen instead of just opening the app.
+    const actionListenerPromise = PushNotifications.addListener(
+      "pushNotificationActionPerformed",
+      (action) => {
+        const linkPath = action.notification?.data?.link_path;
+        void log("notification_tapped", { link_path: linkPath ?? null });
+        if (typeof linkPath === "string" && linkPath) {
+          router.push(linkPath);
+        }
+      }
+    );
+
     const authListener = supabase.auth.onAuthStateChange((_event, session) => {
       if (session && latestToken) {
         void log("auth_state_changed_with_token", { event: _event });
@@ -329,8 +348,9 @@ export function usePushNotifications() {
       if (retryTimer) clearTimeout(retryTimer);
       void registrationListenerPromise.then((handle) => handle.remove());
       void errorListenerPromise.then((handle) => handle.remove());
+      void actionListenerPromise.then((handle) => handle.remove());
       void resumeListenerPromise.then((handle) => handle.remove());
       authListener.data.subscription.unsubscribe();
     };
-  }, []);
+  }, [router]);
 }
