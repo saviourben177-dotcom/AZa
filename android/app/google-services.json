@@ -12,7 +12,16 @@
           "package_name": "com.azatechnologies.aza"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "32638055207-jsr5vmfftm8c23f9mq0td8005a0rc3nj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.azatechnologies.aza",
+            "certificate_hash": "cff97691b7c05aa750ce3692e26d4690144482c6"
+          }
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyCqshnZIlKGwNlj6tipz8B6NU6MUNSRCWg"
