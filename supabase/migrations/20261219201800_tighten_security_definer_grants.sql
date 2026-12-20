@@ -21,9 +21,24 @@
 -- avatar_url, and that's already the minimum needed for its purpose
 -- (showing idea authors etc. app-wide). Reviewed, no change needed.
 --
--- The six functions below were still left on the Postgres default
--- (EXECUTE granted to PUBLIC, i.e. callable by anon and authenticated
--- with no restriction at all) and are fixed here.
+-- VERIFIED AGAINST THE LIVE DATABASE BEFORE APPLYING (2026-12-20): of the
+-- six functions originally targeted by this migration, three —
+-- complete_skill_checkpoint, enroll_in_skill_path, and
+-- send_skill_streak_risk_notifications — do not exist in the live
+-- `public` schema at all, despite the migration that was supposed to
+-- create the first two (20261025182828_skills_paths_feature) being
+-- recorded as applied in supabase_migrations.schema_migrations. That is
+-- a separate, pre-existing ledger/reality mismatch (the whole "Skills
+-- Paths" feature was never actually deployed to this database, migration
+-- history notwithstanding) and is tracked as its own issue, not fixed
+-- here. Running REVOKE/GRANT against functions that don't exist would
+-- abort this migration outright, so those three blocks are removed below.
+-- The remaining three functions were confirmed live, with the default
+-- PUBLIC/anon/authenticated EXECUTE grant this migration assumes, and
+-- their only real callers were confirmed to be internal (trigger
+-- functions or pg_cron, both of which run as the function owner
+-- regardless of grants on the function itself — not via PostgREST), so
+-- revoking public access to them is safe.
 
 -- 1) bump_core_streak(uuid, text) — takes p_user_id directly from the
 --    caller with NO auth.uid() check in the function body (confirmed by
@@ -39,33 +54,23 @@
 --    the direct RPC path; the trigger functions can still call it
 --    because a SECURITY DEFINER function runs as its owner regardless of
 --    the grants on the function itself.
+--    Confirmed live with exactly this default-everyone grant, and its
+--    only callers are the 4 notify_core_streak_* triggers (internal,
+--    not via PostgREST) — safe to revoke.
 revoke execute on function public.bump_core_streak(uuid, text) from public;
 revoke execute on function public.bump_core_streak(uuid, text) from anon;
 revoke execute on function public.bump_core_streak(uuid, text) from authenticated;
 
--- 2) complete_skill_checkpoint(...) — derives the user from auth.uid()
---    internally (safe against a spoofed id) and is meant to be called
---    directly by the logged-in app user, so it needs `authenticated` —
---    just not the default PUBLIC/anon grant.
-revoke execute on function public.complete_skill_checkpoint(uuid, text, text, text, text, text[], boolean) from public;
-revoke execute on function public.complete_skill_checkpoint(uuid, text, text, text, text, text[], boolean) from anon;
-grant execute on function public.complete_skill_checkpoint(uuid, text, text, text, text, text[], boolean) to authenticated;
-
--- 3) enroll_in_skill_path(uuid, text) — same shape: derives v_user_id
---    from auth.uid() and raises if not authenticated. Minimum needed is
---    `authenticated` only.
-revoke execute on function public.enroll_in_skill_path(uuid, text) from public;
-revoke execute on function public.enroll_in_skill_path(uuid, text) from anon;
-grant execute on function public.enroll_in_skill_path(uuid, text) to authenticated;
-
--- 4) record_growth_hub_visit() — uses auth.uid() internally (silent
+-- 2) record_growth_hub_visit() — uses auth.uid() internally (silent
 --    no-op if null) and is called directly by the app for a logged-in
 --    user. Minimum needed is `authenticated` only.
+--    Confirmed live with the default-everyone grant; revoking anon/public
+--    and keeping authenticated matches how the app calls it.
 revoke execute on function public.record_growth_hub_visit() from public;
 revoke execute on function public.record_growth_hub_visit() from anon;
 grant execute on function public.record_growth_hub_visit() to authenticated;
 
--- 5) send_getting_started_reminders() — cron-only (same
+-- 3) send_getting_started_reminders() — cron-only (same
 --    pg_try_advisory_xact_lock-guarded, no-per-caller-auth shape as its
 --    siblings below), meant to run only from the scheduled job in
 --    20261031120300_schedule_getting_started_reminders.sql, never from a
@@ -74,12 +79,23 @@ grant execute on function public.record_growth_hub_visit() to authenticated;
 --    send_skill_streak_risk_notifications — already got this same
 --    revoke in their own migrations; this one was missed. No role needs
 --    EXECUTE on it at all (the scheduler runs as the function owner).
+--    Confirmed live with the default-everyone grant, and confirmed its
+--    only caller is the pg_cron job "send-getting-started-reminders"
+--    (0 8 * * *), which runs as the function owner, not via PostgREST —
+--    safe to revoke from every role including authenticated.
 revoke execute on function public.send_getting_started_reminders() from public;
 revoke execute on function public.send_getting_started_reminders() from anon;
 revoke execute on function public.send_getting_started_reminders() from authenticated;
 
--- 6) send_skill_streak_risk_notifications() — same cron-only shape as
---    (5), also missed when its siblings were locked down.
-revoke execute on function public.send_skill_streak_risk_notifications() from public;
-revoke execute on function public.send_skill_streak_risk_notifications() from anon;
-revoke execute on function public.send_skill_streak_risk_notifications() from authenticated;
+-- NOTE: the following were in the original draft of this migration but
+-- are NOT applied here because the functions do not exist on the live
+-- database (see the verification note above). If/when the Skills Paths
+-- feature is actually deployed, these grants should be re-added as part
+-- of that work, not assumed already handled by this migration:
+--
+--   complete_skill_checkpoint(uuid, text, text, text, text, text[], boolean)
+--     -> revoke from public, anon; grant to authenticated
+--   enroll_in_skill_path(uuid, text)
+--     -> revoke from public, anon; grant to authenticated
+--   send_skill_streak_risk_notifications()
+--     -> revoke from public, anon, authenticated
