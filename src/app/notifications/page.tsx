@@ -10,6 +10,8 @@ import { AppShell } from "@/components/aza/app-shell";
 import { PageHeader } from "@/components/aza/ui";
 import { Empty } from "@/components/aza/kit";
 import type { AppNotification } from "@/lib/types";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -45,9 +47,13 @@ export default function NotificationsPage() {
     return (
       <AppShell>
         <PageHeader title="Notifications" sub="Deadlines, replies and team updates." />
-        <div className="flex items-center justify-center py-12">
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        </div>
+        <Skeleton className="h-6 w-36" />
+      <div className="mt-5 space-y-2.5">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

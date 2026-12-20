@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/aza/ui";
 import SkillCard from "./skill-card";
 import AddSkillChip from "./add-skill-chip";
 import ResourceList from "./resource-list";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 /**
  * Tag-based skill tracking: add a skill, mark real skill_resources items
@@ -74,7 +76,14 @@ export default function MySkillsPage() {
   if (userLoading || loading) {
     return (
       <AppShell>
-        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+        <div className="flex items-center gap-3">
+        <Skeleton className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-6 w-24" />
+      </div>
+      <div className="mt-4 space-y-3">
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

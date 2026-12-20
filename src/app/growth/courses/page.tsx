@@ -12,6 +12,8 @@ import CategoryPills from "./category-pills";
 import CourseCard from "./course-card";
 import { suggestGrowthDefaults } from "@/lib/growth-personalization";
 import type { Tables } from "@/lib/supabase/database.types";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 function categoryLabel(c: string): string {
   return c.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
@@ -99,7 +101,20 @@ export default function CoursesPage() {
   if (userLoading || loading) {
     return (
       <AppShell>
-        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+        <div className="flex items-center gap-3">
+        <Skeleton className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-6 w-32" />
+      </div>
+      <div className="mt-4 flex gap-2">
+        <Skeleton className="h-8 w-16 rounded-full" />
+        <Skeleton className="h-8 w-20 rounded-full" />
+        <Skeleton className="h-8 w-14 rounded-full" />
+      </div>
+      <div className="mt-4 space-y-3">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

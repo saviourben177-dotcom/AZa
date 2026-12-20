@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import NewBusinessForm from "@/components/business/new-business-form";
+import { Skeleton } from "@/components/skeleton/skeleton";
 
 export default function NewBusinessPage() {
   const router = useRouter();
@@ -18,7 +19,14 @@ export default function NewBusinessPage() {
   }, [user, userLoading, router]);
 
   if (userLoading || !user) {
-    return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
+    return (
+      <div className="px-5 pt-7 space-y-4">
+        <Skeleton className="h-6 w-48" />
+        <Skeleton className="h-11 w-full rounded-md" />
+        <Skeleton className="h-11 w-full rounded-md" />
+        <Skeleton className="h-24 w-full rounded-md" />
+      </div>
+    );
   }
 
   return (

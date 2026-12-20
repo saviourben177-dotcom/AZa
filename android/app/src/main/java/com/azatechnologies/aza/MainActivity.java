@@ -7,11 +7,13 @@ import android.animation.ObjectAnimator;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
-import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -31,9 +33,21 @@ public class MainActivity extends BridgeActivity {
 
     private static final long EXIT_CONFIRM_WINDOW_MS = 2000;
 
-    private LinearLayout loadingOverlay;
+    // onPageFinished can fire almost immediately for a locally bundled
+    // static export (there's no real network fetch to wait on), which let
+    // this overlay disappear before React had hydrated/rendered anything,
+    // making the brief gap underneath (a bare "Loading…" state) visible as
+    // if the splash had vanished entirely. Hold the overlay up for at
+    // least this long after onCreate so it always reads as one continuous
+    // splash experience rather than a flash-and-reveal.
+    private static final long MIN_OVERLAY_VISIBLE_MS = 500;
+
+    private FrameLayout loadingOverlay;
     private View logoView;
     private long lastBackPressTime = 0;
+    private long overlayShownAtMs = 0;
+    private boolean pageFinishedFired = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -42,17 +56,19 @@ public class MainActivity extends BridgeActivity {
         View overlay = getLayoutInflater().inflate(R.layout.overlay_loading, null);
         loadingOverlay = overlay.findViewById(R.id.loadingOverlay);
         logoView = overlay.findViewById(R.id.logoImage);
+        overlayShownAtMs = System.currentTimeMillis();
 
-        addContentView(overlay, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
+        addContentView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
         // The WebView itself defaults to a WHITE background. Any gap before
-        // the local bundle paints its first frame showed as a white flash.
-        // Match it to the overlay's near-black so there is never a white
-        // frame.
-        bridge.getWebView().setBackgroundColor(android.graphics.Color.parseColor("#050C07"));
+        // the local bundle paints its first frame now shows as white,
+        // matching the overlay (and the real splash drawable's own white
+        // background) so there is never a visible seam or color jump
+        // between the system splash, this overlay, and the page beneath.
+        bridge.getWebView().setBackgroundColor(android.graphics.Color.parseColor("#FFFFFF"));
 
         logoView.setAlpha(0f);
         ObjectAnimator fadeIn = ObjectAnimator.ofFloat(logoView, "alpha", 0f, 1f);
@@ -158,6 +174,27 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void hideLoadingOverlay() {
+        if (loadingOverlay == null || loadingOverlay.getVisibility() == View.GONE) {
+            return;
+        }
+        if (pageFinishedFired) {
+            // Already scheduled by a previous call (e.g. onPageFinished firing
+            // more than once); avoid stacking duplicate delayed callbacks.
+            return;
+        }
+        pageFinishedFired = true;
+
+        long elapsed = System.currentTimeMillis() - overlayShownAtMs;
+        long remaining = MIN_OVERLAY_VISIBLE_MS - elapsed;
+
+        if (remaining > 0) {
+            mainHandler.postDelayed(this::startOverlayFadeOut, remaining);
+        } else {
+            startOverlayFadeOut();
+        }
+    }
+
+    private void startOverlayFadeOut() {
         if (loadingOverlay == null || loadingOverlay.getVisibility() == View.GONE) {
             return;
         }

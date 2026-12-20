@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { PenLine } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, Empty } from "@/components/aza/kit";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { PageHeader } from "@/components/aza/ui";
 import { createClient } from "@/lib/supabase/client";
@@ -65,7 +66,11 @@ export default function MyIdeasPage() {
   if (userLoading || loading || !user) {
     return (
       <AppShell>
-        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+        <div className="space-y-3">
+          <SkeletonListRow />
+          <SkeletonListRow />
+          <SkeletonListRow />
+        </div>
       </AppShell>
     );
   }

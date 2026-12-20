@@ -6,6 +6,8 @@ import { BackLink } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
 import { incubators as mockIncubators } from "@/lib/aza-data";
 import { createClient } from "@/lib/supabase/client";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 export default function IncubatorsPage() {
   const [list, setList] = useState(mockIncubators);
@@ -42,7 +44,15 @@ export default function IncubatorsPage() {
     return (
       <AppShell>
         <BackLink to="/businesses" label="Business" />
-        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+        <div className="flex items-center gap-3">
+        <Skeleton className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-6 w-40" />
+      </div>
+      <div className="mt-5 space-y-3">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

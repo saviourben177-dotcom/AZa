@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { hasSeenIntro } from "@/lib/intro/storage";
 import WelcomeCard from "./welcome-card";
+import { Skeleton } from "@/components/skeleton/skeleton";
 
 export default function WelcomePage() {
   const router = useRouter();
@@ -46,8 +47,9 @@ export default function WelcomePage() {
 
   if (userLoading || redirecting || loading) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">
-        Loading…
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 px-10">
+        <Skeleton className="h-10 w-40 rounded-md" />
+        <Skeleton className="h-3.5 w-56" />
       </div>
     );
   }

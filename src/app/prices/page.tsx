@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { prices as mockPrices } from "@/lib/aza-data";
 import { minorToDisplay } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/skeleton/skeleton";
 
 type DbPrice = {
   id: string;
@@ -42,9 +43,18 @@ export default function PricesPage() {
     return (
       <AppShell>
         <PageHeader title="Market prices" sub="Updated weekly · Lagos averages" />
-        <div className="flex items-center justify-center py-12">
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        </div>
+        <Skeleton className="h-6 w-40" />
+      <div className="mt-6 space-y-6">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i}>
+            <Skeleton className="h-4 w-28" />
+            <div className="mt-3 space-y-2">
+              <Skeleton className="h-14 w-full rounded-md" />
+              <Skeleton className="h-14 w-full rounded-md" />
+            </div>
+          </div>
+        ))}
+      </div>
       </AppShell>
     );
   }

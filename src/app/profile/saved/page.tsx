@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { BackLink, Empty, Section } from "@/components/aza/kit";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 import { OpportunityCard, PageHeader } from "@/components/aza/ui";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
@@ -59,7 +60,11 @@ export default function SavedPage() {
   if (userLoading || loading || !user) {
     return (
       <AppShell>
-        <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="space-y-3">
+          <SkeletonListRow />
+          <SkeletonListRow />
+          <SkeletonListRow />
+        </div>
       </AppShell>
     );
   }

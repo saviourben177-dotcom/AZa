@@ -10,6 +10,8 @@ import { recordHref } from "@/lib/aza/record-routes";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 const TYPE_LABELS: Record<MarketplaceListingType, string> = {
   sell: "Sell",
@@ -51,7 +53,20 @@ export default function MarketplacePage() {
   if (loading) {
     return (
       <AppShell>
-        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+        <div className="flex items-center gap-3">
+        <Skeleton className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-6 w-32" />
+      </div>
+      <div className="mt-4 flex gap-2">
+        <Skeleton className="h-8 w-16 rounded-full" />
+        <Skeleton className="h-8 w-20 rounded-full" />
+        <Skeleton className="h-8 w-14 rounded-full" />
+      </div>
+      <div className="mt-4 space-y-3">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

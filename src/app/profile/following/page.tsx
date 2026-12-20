@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, Empty } from "@/components/aza/kit";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 import { PageHeader } from "@/components/aza/ui";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
@@ -47,7 +48,11 @@ export default function FollowingPage() {
   if (userLoading || loading || !user) {
     return (
       <AppShell>
-        <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="space-y-3">
+          <SkeletonListRow />
+          <SkeletonListRow />
+          <SkeletonListRow />
+        </div>
       </AppShell>
     );
   }

@@ -9,6 +9,8 @@ import { AppShell } from "@/components/aza/app-shell";
 import { BackLink, btn, Empty } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
 import { recordHref } from "@/lib/aza/record-routes";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 type RequestRow = {
   id: string;
@@ -50,9 +52,15 @@ export default function MyJoinRequestsPage() {
   if (userLoading || loading) {
     return (
       <AppShell>
-        <div className="px-5 pt-16 text-center">
-          <p className="text-sm text-muted-foreground">Loading…</p>
-        </div>
+        <div className="flex items-center gap-3">
+        <Skeleton className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-6 w-40" />
+      </div>
+      <div className="mt-5 space-y-3">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

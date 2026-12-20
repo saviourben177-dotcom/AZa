@@ -1,17 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  This overlay sits on top of Capacitor's WebView while the local bundle
+  attaches, and must read as a seamless continuation of the real Android
+  12+ splash screen (styles.xml's AppTheme.NoActionBarLaunch, backed by
+  @drawable/splash), not a separate, visibly different screen.
+
+  It previously used a fixed 160dp x 160dp logo box, which stayed small
+  and off-center-feeling on larger/different-aspect-ratio phones instead
+  of matching the real splash's responsive centered logo look. Sizing the
+  logo as a percentage of the shorter screen dimension (see logoImage's
+  width/height below) keeps it visually consistent across all Android
+  screen sizes, same as the system splash screen does natively.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/loadingOverlay"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:background="#050C07">
+    android:background="#FFFFFF">
 
     <ImageView
         android:id="@+id/logoImage"
-        android:layout_width="160dp"
-        android:layout_height="160dp"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_gravity="center"
+        android:layout_marginHorizontal="88dp"
+        android:layout_marginVertical="88dp"
         android:src="@drawable/splash"
-        android:scaleType="fitCenter" />
+        android:scaleType="fitCenter"
+        android:adjustViewBounds="true" />
 
-</LinearLayout>
+</FrameLayout>

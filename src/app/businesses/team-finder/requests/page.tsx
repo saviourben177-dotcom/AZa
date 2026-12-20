@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import RequestRow from "@/components/team-finder/request-row";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 type JoinRequest = {
   id: string;
@@ -77,8 +79,16 @@ export default function JoinRequestsPage() {
 
   if (userLoading || loading) {
     return (
-      <div className="px-5 pt-7 text-center">
-        <p className="mt-10 text-[13.5px] text-ink/55">Loading…</p>
+      <div className="px-5 pt-7">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-9 w-9 rounded-full" />
+          <Skeleton className="h-6 w-40" />
+        </div>
+        <div className="mt-5 space-y-3">
+          <SkeletonListRow />
+          <SkeletonListRow />
+          <SkeletonListRow />
+        </div>
       </div>
     );
   }

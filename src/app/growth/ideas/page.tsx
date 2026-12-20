@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { mapDbIdeaToPrototype } from "@/lib/aza/mappers";
 import type { Idea } from "@/lib/aza-data";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 export default function IdeasFeedPage() {
   const { user, loading: userLoading } = useSupabaseUser();
@@ -72,7 +74,16 @@ export default function IdeasFeedPage() {
   if (userLoading || loading) {
     return (
       <AppShell>
-        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+        <div className="flex items-center justify-between">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-9 w-20 rounded-full" />
+      </div>
+      <div className="mt-4 space-y-3">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

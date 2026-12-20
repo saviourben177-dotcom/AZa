@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import SettingsForm from "./settings-form";
+import { Skeleton } from "@/components/skeleton/skeleton";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -34,7 +35,14 @@ export default function SettingsPage() {
   }, [user, userLoading, router]);
 
   if (userLoading || loading || !user) {
-    return <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>;
+    return (
+      <div className="px-4 py-6 space-y-4">
+        <Skeleton className="h-11 w-full rounded-md" />
+        <Skeleton className="h-11 w-full rounded-md" />
+        <Skeleton className="h-11 w-full rounded-md" />
+        <Skeleton className="h-11 w-full rounded-md" />
+      </div>
+    );
   }
 
   return <SettingsForm initialIsPublic={isPublic} />;

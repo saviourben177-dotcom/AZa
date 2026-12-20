@@ -8,6 +8,8 @@ import { BackLink, btn, Empty, Stars } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
 import { recordHref } from "@/lib/aza/record-routes";
 import { createClient } from "@/lib/supabase/client";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 type ViewBusiness = {
   id: string;
@@ -78,7 +80,19 @@ export default function BusinessDirectoryPage() {
     return (
       <AppShell>
         <BackLink to="/businesses" label="Business" />
-        <div className="p-8 text-sm text-muted-foreground">Loading…</div>
+        <div className="flex items-center gap-3">
+        <Skeleton className="h-9 w-9 rounded-full" />
+        <Skeleton className="h-6 w-40" />
+      </div>
+
+      <Skeleton className="mt-6 h-12 w-full rounded-full" />
+
+      <div className="mt-5 space-y-3">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

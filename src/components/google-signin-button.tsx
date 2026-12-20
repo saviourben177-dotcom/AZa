@@ -172,8 +172,18 @@ export default function GoogleSignInButton({
         setLoading(false);
         const code = result.noSuccess?.noSuccessReasonCode;
         if (code === "SIGN_IN_CANCELLED") {
-          // User backed out of the account picker — not an error worth
-          // surfacing as one.
+          // A genuine user-initiated cancel (backing out of the account
+          // picker) carries no additional info from the plugin. A
+          // misconfiguration on Google's side (e.g. no Android OAuth
+          // client linked to this app's package name + signing
+          // certificate's SHA-1 in Google Cloud Console) can also
+          // surface as SIGN_IN_CANCELLED, but with extra detail attached
+          // — show that case as debug info rather than staying fully
+          // silent, so a real setup problem doesn't look identical to
+          // the user just backing out.
+          if (result.noSuccess?.noSuccessAdditionalInfo) {
+            setDebugDetail(`native sign-in: SIGN_IN_CANCELLED — ${result.noSuccess.noSuccessAdditionalInfo}`);
+          }
           return;
         }
         setTapError("Couldn't sign you in. Please try again.");

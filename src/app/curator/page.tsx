@@ -10,6 +10,8 @@ import { btn, Empty, Stat } from "@/components/aza/kit";
 import { PageHeader, Tag } from "@/components/aza/ui";
 import { ReportsQueue } from "@/components/aza/reports-queue";
 import DeleteOpportunityButton from "@/components/curator/delete-opportunity-button";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 export default function CuratorPage() {
   const [opportunities, setOpportunities] = useState<any[] | null>(null);
@@ -33,9 +35,13 @@ export default function CuratorPage() {
   if (loading) {
     return (
       <AppShell>
-        <div className="flex justify-center py-10">
-          <p className="text-[13px] text-ink/50">Loading…</p>
-        </div>
+        <Skeleton className="h-12 w-full rounded-lg" />
+      <div className="mt-4 space-y-2.5">
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+        <SkeletonListRow />
+      </div>
       </AppShell>
     );
   }

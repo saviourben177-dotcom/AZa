@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import OnboardingForm from "./onboarding-form";
+import { Skeleton } from "@/components/skeleton/skeleton";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -37,8 +38,9 @@ export default function OnboardingPage() {
 
   if (userLoading || loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <p className="text-sm text-muted-foreground">Loading…</p>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-10">
+        <Skeleton className="h-10 w-40 rounded-md" />
+        <Skeleton className="h-3.5 w-56" />
       </div>
     );
   }

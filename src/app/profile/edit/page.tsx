@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import EditProfileForm from "./edit-profile-form";
+import { Skeleton } from "@/components/skeleton/skeleton";
 
 export default function EditProfilePage() {
   const router = useRouter();
@@ -34,7 +35,19 @@ export default function EditProfilePage() {
   }, [user, userLoading, router]);
 
   if (userLoading || loading || !user) {
-    return <div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>;
+    return (
+      <div className="px-4 py-6">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-16 w-16 rounded-full" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+        <div className="mt-6 space-y-4">
+          <Skeleton className="h-11 w-full rounded-md" />
+          <Skeleton className="h-11 w-full rounded-md" />
+          <Skeleton className="h-11 w-full rounded-md" />
+        </div>
+      </div>
+    );
   }
 
   return (

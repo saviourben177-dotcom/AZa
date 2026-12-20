@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/aza/app-shell";
 import { Empty } from "@/components/aza/kit";
 import { PageHeader } from "@/components/aza/ui";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 import { createClient } from "@/lib/supabase/client";
 import { useSupabaseUser } from "@/hooks/use-supabase-user";
 import { recordHref } from "@/lib/aza/record-routes";
@@ -98,8 +99,10 @@ export default function MessagesInboxPage() {
     return (
       <AppShell>
         <PageHeader title="Messages" />
-        <div className="flex items-center justify-center py-12">
-          <p className="text-sm text-muted-foreground">Loading…</p>
+        <div className="space-y-3">
+          <SkeletonListRow />
+          <SkeletonListRow />
+          <SkeletonListRow />
         </div>
       </AppShell>
     );

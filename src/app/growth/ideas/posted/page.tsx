@@ -6,6 +6,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Share2, Heart, Users } from "lucide-react";
 import { recordHref } from "@/lib/aza/record-routes";
+import { Skeleton } from "@/components/skeleton/skeleton";
+import { SkeletonListRow } from "@/components/skeleton/skeleton-card";
 
 export default function IdeaPostedPage() {
   const searchParams = useSearchParams();
@@ -29,7 +31,15 @@ export default function IdeaPostedPage() {
   }, [id]);
 
   if (loading) {
-    return <div className="p-8 text-sm text-muted-foreground">Loading…</div>;
+    return (
+      <div className="px-5 pt-7">
+        <Skeleton className="h-6 w-40" />
+        <div className="mt-4 space-y-3">
+          <SkeletonListRow />
+          <SkeletonListRow />
+        </div>
+      </div>
+    );
   }
 
   return (
