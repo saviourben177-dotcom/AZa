@@ -1,3 +1,19 @@
+-- ===========================================================================
+-- SUPERSEDED / RETIRED — kept only as historical record of what this
+-- migration ONCE created. Everything below was dropped (cascade) by the
+-- later migration 20261118092852_courses_prep_coins_schema.sql ("PART 0:
+-- Drop the retired guided-Skills-paths feature (confirmed 0 rows)"),
+-- before this feature ever had real production data or user traffic. None
+-- of skill_paths, skill_checkpoints, user_skill_paths,
+-- bump_skill_path_streak, enroll_in_skill_path, complete_skill_checkpoint
+-- exist on the live database as of 2026-12-20 (independently verified).
+-- Do NOT write new migrations assuming any object below still exists —
+-- check 20261118092852_courses_prep_coins_schema.sql for the current
+-- schema instead. This file is left unmodified below purely so the
+-- migration ledger (supabase_migrations.schema_migrations) stays in sync
+-- with this file's content/checksum.
+-- ===========================================================================
+
 -- Skills feature v2: guided learning paths, checkpoints, submission-based
 -- evaluation, portfolio artifacts, and streak/retention tracking.
 --

@@ -1,3 +1,13 @@
+-- ===========================================================================
+-- SUPERSEDED / RETIRED — the function this hardens (bump_skill_path_streak)
+-- was dropped (cascade) by the later migration
+-- 20261118092852_courses_prep_coins_schema.sql, along with the rest of the
+-- guided-Skills-paths feature, before it ever had real production data.
+-- This revoke is now a no-op on the live database (independently verified
+-- 2026-12-20: the function does not exist). Left unmodified below so the
+-- migration ledger stays in sync with this file's content/checksum.
+-- ===========================================================================
+
 -- bump_skill_path_streak(p_user_id, p_path_id) is SECURITY DEFINER and takes
 -- p_user_id directly from the caller with no auth.uid() check inside the
 -- function body. It is meant to be called only internally, from within
