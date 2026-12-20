@@ -45,6 +45,17 @@ export function useDeepLinks() {
         return;
       }
 
+      // Magic-link / OTP sign-in (type=magiclink or =email, depending on
+      // Supabase client version) — the session is already established by
+      // the time this fires, so send them straight into the app instead
+      // of back to /login.
+      if (type === "magiclink" || type === "email") {
+        toast.success("Signed in");
+        router.push("/");
+        router.refresh();
+        return;
+      }
+
       // Signup confirmation (or any other auth email type) — nothing else
       // in the app currently reads this link, so just let them know and
       // send them to log in.

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BareShell, Form, TextField } from "@/components/aza/kit";
 import { api } from "@/lib/aza/api";
-import GoogleSignInButton from "@/components/google-signin-button";
+import EmailMagicLinkButton from "@/components/email-magic-link-button";
 
 function SignupForm() {
   const router = useRouter();
@@ -14,7 +14,7 @@ function SignupForm() {
     <BareShell narrow>
       <h1 className="mb-6 text-3xl font-display font-bold text-foreground">Join Aza</h1>
 
-      <GoogleSignInButton next="/onboarding" />
+      <EmailMagicLinkButton />
 
       <div className="my-5 flex items-center gap-3">
         <div className="h-px flex-1 bg-border" />

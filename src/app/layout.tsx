@@ -4,6 +4,7 @@ import "./globals.css";
 import PushNotificationsMount from "@/components/push-notifications-mount";
 import DeepLinkMount from "@/components/deep-link-mount";
 import PushPermissionBanner from "@/components/push-permission-banner";
+import UpdateRequiredBanner from "@/components/update-required-banner";
 import ServiceWorkerRegister from "@/components/sw-register";
 import DailyCheckinMount from "@/components/daily-checkin-mount";
 import ThemeInit from "@/components/theme-init";
@@ -76,6 +77,7 @@ export default function RootLayout({
         <ServiceWorkerRegister />
         <PushNotificationsMount />
         <DeepLinkMount />
+        <UpdateRequiredBanner />
         <PushPermissionBanner />
         <DailyCheckinMount />
         {children}

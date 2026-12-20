@@ -33,6 +33,28 @@ export const api = {
     return d;
   },
 
+  // Magic-link / OTP email sign-in — replaces Google Sign-In as the
+  // "one tap" option. Works for brand-new signups AND for existing
+  // Google-only accounts: Supabase's auth.users row is matched by
+  // email, so someone who originally signed up via Google and enters
+  // the same email here lands in their existing account, no password
+  // or "recovery" step needed. shouldCreateUser stays true so this
+  // also doubles as the signup path.
+  signInWithEmailLink: async (d: Payload) => {
+    const supabase = createClient();
+    const email = String(d.email ?? "");
+    if (!email) throw new Error("Enter your email first");
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        shouldCreateUser: true,
+        emailRedirectTo: AUTH_DEEP_LINK,
+      },
+    });
+    if (error) throw new Error(error.message);
+    return d;
+  },
+
   signUp: async (d: Payload) => {
     const supabase = createClient();
     const email = String(d.email ?? "");
