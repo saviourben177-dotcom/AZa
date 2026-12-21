@@ -47,6 +47,9 @@ export default function EmailMagicLinkButton() {
           continue — used Gmail or Google before? Same email gets you right back into your
           account.
         </p>
+        <p className="mt-2 text-[12px] font-medium text-ink/45">
+          Don&apos;t see it? Check your spam or junk folder — it can land there the first time.
+        </p>
         <button
           type="button"
           onClick={() => setSent(false)}
