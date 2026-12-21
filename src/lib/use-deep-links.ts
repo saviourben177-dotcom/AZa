@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Capacitor } from "@capacitor/core";
 import { App as CapacitorApp } from "@capacitor/app";
+import { createClient } from "@/lib/supabase/client";
 
 /**
  * Handles the app opening via the custom `aza://auth-callback` URL scheme
@@ -33,22 +34,58 @@ export function useDeepLinks() {
 
       if (parsed.host !== "auth-callback") return;
 
-      // A code (PKCE flow, query string) or an access_token (implicit flow,
-      // URL fragment) are both possible depending on the Supabase client's
-      // configured flow type — read whichever is present.
+      // The Supabase browser client (createBrowserClient from @supabase/ssr)
+      // defaults to PKCE flow, not the older implicit flow. That means every
+      // auth email link — magic-link sign-in, signup confirmation, and
+      // password reset alike — comes back as a `?code=...` query param, not
+      // as a `type=magiclink`/`type=recovery` marker with an access_token in
+      // the URL fragment. A `type` param can still be present (Supabase adds
+      // it for recovery links specifically) but checking for it alone, as
+      // this handler previously did, misses the `code` exchange entirely —
+      // the tab/app just lands on a route with no session ever established,
+      // which is exactly what was happening: users saw "email confirmed,
+      // log in now" after a magic-link tap, still logged out, because
+      // nothing had actually traded the code for a session.
       const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ""));
       const type = parsed.searchParams.get("type") ?? hashParams.get("type");
+      const code = parsed.searchParams.get("code");
       const query = parsed.search || (parsed.hash ? `?${hashParams.toString()}` : "");
 
+      if (code) {
+        const supabase = createClient();
+        void supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+          if (error) {
+            toast.error("That link didn't work — please request a new one.");
+            router.push("/login");
+            return;
+          }
+
+          // A recovery link still needs the reset-password screen even
+          // though the code exchange already logged the user in (Supabase
+          // signs them in as part of validating the recovery code) —
+          // otherwise they'd land in the app without ever setting a new
+          // password.
+          if (type === "recovery") {
+            router.push("/reset-password");
+            return;
+          }
+
+          toast.success("Signed in");
+          router.push("/");
+          router.refresh();
+        });
+        return;
+      }
+
+      // No `code` param — either an older/implicit-flow link or a provider
+      // that only ever sent an access_token in the hash. Keep the previous
+      // behavior as a fallback so an unusual link still goes somewhere
+      // sensible instead of silently doing nothing.
       if (type === "recovery") {
         router.push(`/reset-password${query}`);
         return;
       }
 
-      // Magic-link / OTP sign-in (type=magiclink or =email, depending on
-      // Supabase client version) — the session is already established by
-      // the time this fires, so send them straight into the app instead
-      // of back to /login.
       if (type === "magiclink" || type === "email") {
         toast.success("Signed in");
         router.push("/");
@@ -56,9 +93,6 @@ export function useDeepLinks() {
         return;
       }
 
-      // Signup confirmation (or any other auth email type) — nothing else
-      // in the app currently reads this link, so just let them know and
-      // send them to log in.
       toast.success("Email confirmed — you can log in now");
       router.push("/login");
     });
