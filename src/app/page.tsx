@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, GraduationCap, Briefcase, Code2, Trophy, Search, Wallet } from "lucide-react";
+import { ArrowRight, GraduationCap, Briefcase, Trophy, Search, Wallet } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { Empty } from "@/components/aza/kit";
@@ -28,11 +28,13 @@ import { getGettingStartedState, type GettingStartedState } from "@/lib/aza/gett
 // in the database (190 rows vs. a handful each for the others) and is the
 // category we most want users to find, so it gets the lead position rather
 // than being buried only in the full Discover grid.
+// Hackathon deliberately left off this row — it's still a full category in
+// Discover, just dropped from this shortcut row because 5 tiles read as
+// crowded on a phone screen. Jobs stays first (same reasoning as above).
 const CATEGORIES = [
   { label: "Jobs", category: "job_gig", icon: Wallet },
   { label: "Scholarships", category: "scholarship", icon: GraduationCap },
   { label: "Internships", category: "internship", icon: Briefcase },
-  { label: "Hackathons", category: "hackathon", icon: Code2 },
   { label: "Competitions", category: "competition", icon: Trophy },
 ];
 
@@ -311,7 +313,7 @@ export default function HomePage() {
 
       <div className="mb-7">
         <h2 className="mb-3 text-lg font-display font-bold text-foreground">Browse by category</h2>
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-4 gap-2">
           {CATEGORIES.map(({ label, category, icon: Icon }) => (
             <Link
               key={category}

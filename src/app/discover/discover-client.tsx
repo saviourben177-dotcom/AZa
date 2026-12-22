@@ -10,7 +10,11 @@ import type { FeaturedOpportunity } from "@/lib/aza/featured-opportunities";
 import type { ApplicationStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const cats = ["All", "Featured", "Grant", "Scholarship", "Fellowship", "Hackathon", "Internship", "Competition"];
+// "Job" is listed right after "Featured" since job_gig is by far the
+// largest category (~190 rows vs. a handful each for the others) and the
+// one we most want surfaced, matching the same priority given to it on the
+// home screen.
+const cats = ["All", "Featured", "Job", "Grant", "Scholarship", "Fellowship", "Hackathon", "Internship", "Competition"];
 
 export default function DiscoverClient({
   initialOpportunities,
@@ -27,7 +31,15 @@ export default function DiscoverClient({
   const [q, setQ] = useState("");
 
   const list = initialOpportunities
-    .filter((o) => cat === "All" || (cat !== "Featured" && o.category.toLowerCase() === cat.toLowerCase()))
+    .filter((o) => {
+      if (cat === "All" || cat === "Featured") return true;
+      // mapDbOpportunityToPrototype turns the db value "job_gig" into the
+      // display string "Job gig" (underscore -> space, capitalized) — not
+      // "Job" — so the "Job" pill needs its own comparison instead of the
+      // generic lowercase string match every other category pill uses.
+      if (cat === "Job") return o.category.toLowerCase() === "job gig";
+      return o.category.toLowerCase() === cat.toLowerCase();
+    })
     .filter((o) => (o.title + o.org).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => {
       // Rolling-basis (null deadline) opportunities sort after everything

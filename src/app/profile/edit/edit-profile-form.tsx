@@ -60,8 +60,13 @@ export default function EditProfileForm({
         // jumping straight to /profile in the same instant the request
         // resolves (which reads as "did that even save?" since there's
         // nothing to actually look at in between).
+        // The 600ms artificial hold here previously made the redirect
+        // itself feel slow — exactly the opposite of what it was meant to
+        // fix. Navigate immediately; "Saved ✓" still flashes on the button
+        // for the one render before the route changes, and the toast is
+        // the real confirmation regardless of exactly when it lands.
         setJustSaved(true);
-        setTimeout(() => router.push("/profile"), 600);
+        router.push("/profile");
       } catch (err) {
         if (err instanceof Error && err.message === "Not authenticated") {
           router.push("/login?next=/profile/edit");

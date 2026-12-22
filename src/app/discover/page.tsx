@@ -21,18 +21,35 @@ export default function DiscoverPage() {
     const supabase = createClient();
     (async () => {
       try {
-        const [{ data: dbOpps }, { data: featuredStatusRows }] = await Promise.all([
+        // job_gig listings are fetched as their own guaranteed slice, same
+        // fix as the home feed needed. Every job_gig row has deadline =
+        // null (they're rolling/ongoing postings), so sorting by deadline
+        // ascending with a hard limit(50) pushed all of them to the very
+        // end and off the fetched page entirely — Discover's "Job" filter
+        // had nothing to show even though ~190 job listings exist. Fetching
+        // jobs separately and concatenating guarantees they're actually in
+        // the dataset regardless of how many deadline-bearing opportunities
+        // exist in other categories.
+        const [{ data: dbOppsGeneral }, { data: dbJobs }, { data: featuredStatusRows }] = await Promise.all([
           supabase
             .from("opportunities")
             .select("*")
+            .neq("category", "job_gig")
             .order("deadline", { ascending: true, nullsFirst: false })
             .limit(50),
+          supabase
+            .from("opportunities")
+            .select("*")
+            .eq("category", "job_gig")
+            .order("created_at", { ascending: false })
+            .limit(200),
           user
             ? supabase.from("featured_opportunity_status").select("featured_id, status").eq("user_id", user.id)
             : Promise.resolve({ data: null }),
         ]);
 
-        setInitialOpportunities((dbOpps ?? []).map((o) => mapDbOpportunityToPrototype(o)));
+        const dbOpps = [...(dbOppsGeneral ?? []), ...(dbJobs ?? [])];
+        setInitialOpportunities(dbOpps.map((o) => mapDbOpportunityToPrototype(o)));
 
         const map: Record<string, ApplicationStatus> = {};
         for (const row of featuredStatusRows ?? []) {
