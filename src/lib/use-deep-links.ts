@@ -13,10 +13,19 @@ import { createClient } from "@/lib/supabase/client";
  * Supabase sends this as the `emailRedirectTo` for both signup confirmation
  * and password-reset emails (see AUTH_DEEP_LINK in src/lib/aza/api.ts).
  *
- * Capacitor's App plugin fires "appUrlOpen" with the full URL the OS handed
- * back to the app once MainActivity's onNewIntent() runs (already in place
- * there) — this hook is the listener side of that, deciding which in-app
- * screen the link should land on.
+ * Two distinct cases, both of which must be handled:
+ *
+ * 1. App already running (warm): Capacitor's App plugin fires "appUrlOpen"
+ *    with the full URL once MainActivity's onNewIntent() runs.
+ * 2. App not running (cold): tapping the magic-link email normally launches
+ *    the app fresh via that URL. Android/Capacitor does NOT fire
+ *    "appUrlOpen" for the URL that launched the app — that's the one case
+ *    getLaunchUrl() exists for. Without checking it too, every sign-in
+ *    attempted from a closed app (the overwhelmingly common case — nobody
+ *    has the app already open when they go tap a sign-in email) silently
+ *    does nothing: Supabase's own logs show the magic-link verification
+ *    succeeding server-side, but the client never read the returned code
+ *    because the listener below never fired for it.
  */
 export function useDeepLinks() {
   const router = useRouter();
@@ -24,7 +33,7 @@ export function useDeepLinks() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
-    const listenerPromise = CapacitorApp.addListener("appUrlOpen", ({ url }) => {
+    function handleUrl(url: string) {
       let parsed: URL;
       try {
         parsed = new URL(url);
@@ -40,12 +49,8 @@ export function useDeepLinks() {
       // password reset alike — comes back as a `?code=...` query param, not
       // as a `type=magiclink`/`type=recovery` marker with an access_token in
       // the URL fragment. A `type` param can still be present (Supabase adds
-      // it for recovery links specifically) but checking for it alone, as
-      // this handler previously did, misses the `code` exchange entirely —
-      // the tab/app just lands on a route with no session ever established,
-      // which is exactly what was happening: users saw "email confirmed,
-      // log in now" after a magic-link tap, still logged out, because
-      // nothing had actually traded the code for a session.
+      // it for recovery links specifically) but checking for it alone misses
+      // the `code` exchange entirely.
       const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ""));
       const type = parsed.searchParams.get("type") ?? hashParams.get("type");
       const code = parsed.searchParams.get("code");
@@ -55,16 +60,17 @@ export function useDeepLinks() {
         const supabase = createClient();
         void supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
           if (error) {
+            // "bad_code_verifier" / "invalid flow state" lands here when the
+            // code is exchanged from a different app instance/storage than
+            // the one that requested the link (e.g. the link was opened a
+            // second time after already being used, or the request and the
+            // tap happened in different app installs). Nothing to recover
+            // client-side — send them back to request a fresh link.
             toast.error("That link didn't work — please request a new one.");
             router.push("/login");
             return;
           }
 
-          // A recovery link still needs the reset-password screen even
-          // though the code exchange already logged the user in (Supabase
-          // signs them in as part of validating the recovery code) —
-          // otherwise they'd land in the app without ever setting a new
-          // password.
           if (type === "recovery") {
             router.push("/reset-password");
             return;
@@ -95,7 +101,16 @@ export function useDeepLinks() {
 
       toast.success("Email confirmed — you can log in now");
       router.push("/login");
+    }
+
+    // Cold start: the app may have just been launched BY this very link
+    // (tapping the email when Aza wasn't already running). Check once on
+    // mount in addition to the live listener below.
+    void CapacitorApp.getLaunchUrl().then((launch) => {
+      if (launch?.url) handleUrl(launch.url);
     });
+
+    const listenerPromise = CapacitorApp.addListener("appUrlOpen", ({ url }) => handleUrl(url));
 
     return () => {
       void listenerPromise.then((handle) => handle.remove());
