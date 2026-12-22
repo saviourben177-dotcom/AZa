@@ -296,9 +296,15 @@ async function fetchScholars4Dev(): Promise<IngestRow[]> {
   });
 }
 
-// ---- 5. The Grant Desk — grants + fellowships (RSS) ----
+// ---- 5. Opportunity Desk — grants + fellowships (RSS) ----
+// Previously sourced from The Grant Desk
+// (artificialnouveau.com/smalltools/grants/feed-worldwide.xml), which now
+// 404s and has been retired as a source. Opportunity Desk is a free,
+// no-auth, worldwide-scope grants/fellowships RSS feed (standard WordPress
+// /feed/ endpoint, same convention as the Scholars4Dev feed above) and
+// covers a similar scope (global grants, fellowships, and funding calls).
 async function fetchGrantDesk(): Promise<IngestRow[]> {
-  const res = await safeFetch("https://www.artificialnouveau.com/smalltools/grants/feed-worldwide.xml");
+  const res = await safeFetch("https://opportunitydesk.org/feed/");
   if (!res) return [];
   const xml = await res.text();
   const items = parseRssItems(xml, 15);
@@ -419,6 +425,36 @@ async function fetchArbeitnow(): Promise<IngestRow[]> {
   }));
 }
 
+// Must mirror the DB's opportunities_job_type_check constraint exactly.
+// An ingested row with any other job_type value (a source sending its own
+// vocabulary — "temporary", "contractor", "gig", etc.) previously threw a
+// single check-constraint violation that aborted the ENTIRE upsert batch,
+// discarding every valid row from every other source in the same run. This
+// is what silently killed ingestion for 38+ days: the trigger function
+// fires-and-forgets an HTTP call and always reports cron "success" even
+// when the edge function itself returns a 500.
+const VALID_JOB_TYPES = new Set([
+  "full_time",
+  "part_time",
+  "internship",
+  "contract",
+  "freelance",
+  "volunteer",
+]);
+
+function normalizeJobType(value: string | null): string | null {
+  if (!value) return null;
+  const v = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (VALID_JOB_TYPES.has(v)) return v;
+  // Common synonyms seen from upstream APIs that don't share our enum.
+  if (v === "temporary" || v === "temp" || v === "gig" || v === "contractor") return "contract";
+  if (v === "parttime") return "part_time";
+  if (v === "fulltime") return "full_time";
+  // Unrecognized — drop to null rather than let it violate the DB
+  // constraint and take the whole batch down with it.
+  return null;
+}
+
 // Loose signal only — a hint for the UI, never a filter.
 const RESTRICTIVE_PATTERNS =
   /\b(us\s*only|usa\s*only|u\.s\.\s*only|united states only|must be (?:based|located) in the (?:us|u\.s\.|united states)|eu\s*only|europe\s*only|european union only|must be (?:eu|europe)[- ]based|uk\s*only|united kingdom only|work authorization required|must be authorized to work in)\b/i;
@@ -439,15 +475,27 @@ interface IngestSummary {
   total: number;
 }
 
+// A single source throwing (bad JSON, unexpected shape, a parse error) must
+// never take down the other six — each fetch is isolated and a failure
+// degrades to an empty list for that source only, logged for visibility.
+async function fetchSourceSafely(name: string, fn: () => Promise<IngestRow[]>): Promise<IngestRow[]> {
+  try {
+    return await fn();
+  } catch (err) {
+    console.error(`[ingest] source "${name}" threw and was skipped:`, err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
 async function fetchAllLiveOpportunities(): Promise<{ rows: IngestRow[]; summary: IngestSummary }> {
   const [himalayas, jobicy, devpost, scholars4dev, grantdesk, remotive, arbeitnow] = await Promise.all([
-    fetchHimalayas(),
-    fetchJobicy(),
-    fetchDevpost(),
-    fetchScholars4Dev(),
-    fetchGrantDesk(),
-    fetchRemotive(),
-    fetchArbeitnow(),
+    fetchSourceSafely("himalayas", fetchHimalayas),
+    fetchSourceSafely("jobicy", fetchJobicy),
+    fetchSourceSafely("devpost", fetchDevpost),
+    fetchSourceSafely("scholars4dev", fetchScholars4Dev),
+    fetchSourceSafely("grantdesk", fetchGrantDesk),
+    fetchSourceSafely("remotive", fetchRemotive),
+    fetchSourceSafely("arbeitnow", fetchArbeitnow),
   ]);
 
   const rows = [...himalayas, ...jobicy, ...devpost, ...scholars4dev, ...grantdesk, ...remotive, ...arbeitnow];
@@ -508,7 +556,7 @@ async function runOpportunityIngest(): Promise<IngestRunResult> {
       region: "Worldwide",
       curator_verified: false,
       created_by: EDITORIAL_PROFILE_ID,
-      job_type: r.job_type,
+      job_type: normalizeJobType(r.job_type),
       paid: r.paid,
       salary_range: r.salary_range,
       eligibility_flag: flagsRestrictiveEligibility(
@@ -521,11 +569,28 @@ async function runOpportunityIngest(): Promise<IngestRunResult> {
       .from("opportunities")
       .upsert(payload, { onConflict: "source_ref", count: "exact" });
 
-    if (error) {
-      console.error("[ingest] upsert failed:", error.message);
-      upsertError = error.message;
-    } else {
+    if (!error) {
       upserted = count ?? payload.length;
+    } else {
+      // Bulk upsert failed (e.g. a constraint violation job_type
+      // normalization didn't anticipate). Fall back to one upsert per row
+      // so a single bad row can't discard every valid row in the batch —
+      // the whole point of this fallback is that ingestion keeps making
+      // forward progress even when one source sends unexpected data.
+      console.error("[ingest] bulk upsert failed, falling back to per-row upserts:", error.message);
+      let rowFailures = 0;
+      for (const row of payload) {
+        const { error: rowError } = await supabase.from("opportunities").upsert(row, { onConflict: "source_ref" });
+        if (rowError) {
+          rowFailures++;
+          console.error(`[ingest] row upsert failed for source_ref=${row.source_ref}:`, rowError.message);
+        } else {
+          upserted++;
+        }
+      }
+      if (rowFailures > 0) {
+        upsertError = `${rowFailures}/${payload.length} rows failed in per-row fallback (see logs)`;
+      }
     }
   }
 
