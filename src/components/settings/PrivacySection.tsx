@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { setAccountPublic } from "@/lib/actions/privacy";
 
 export default function PrivacySection({ initialIsPublic }: { initialIsPublic: boolean }) {
@@ -8,6 +9,14 @@ export default function PrivacySection({ initialIsPublic }: { initialIsPublic: b
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  // Previously this updated the UI instantly and only spoke up if the save
+  // failed — on success it said nothing at all. That reads as "did my tap
+  // even register?" on a slow connection, and gives no confirmation once it
+  // finally does land. Keep the instant visual update (still feels
+  // responsive) but now also show a brief "Saving..." state while the
+  // request is in flight, and a toast either way once it resolves, so the
+  // user always gets a clear answer instead of having to guess from
+  // silence.
   function choose(next: boolean) {
     if (next === isPublic || isPending) return;
     const previous = isPublic;
@@ -16,9 +25,12 @@ export default function PrivacySection({ initialIsPublic }: { initialIsPublic: b
     startTransition(async () => {
       try {
         await setAccountPublic(next);
+        toast.success(next ? "Profile set to public" : "Profile set to private");
       } catch (err) {
         setIsPublic(previous);
-        setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+        const message = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+        setError(message);
+        toast.error(message);
       }
     });
   }
@@ -67,6 +79,7 @@ export default function PrivacySection({ initialIsPublic }: { initialIsPublic: b
           </button>
         );
       })}
+      {isPending && <p className="text-[12.5px] font-medium text-ink/50">Saving…</p>}
       {error && <p className="text-[12.5px] font-medium text-danger">{error}</p>}
     </div>
   );

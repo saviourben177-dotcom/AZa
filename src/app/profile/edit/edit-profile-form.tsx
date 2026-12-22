@@ -25,6 +25,12 @@ export default function EditProfileForm({
   const [previewFailed, setPreviewFailed] = useState(false);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A short "Saved" beat shown on the button before navigating back, so
+  // the save has a visible checkpoint rather than the toast and the
+  // redirect firing in the same instant — easy to miss as confirmation
+  // when they happen together. The toast can still arrive a moment late
+  // (it's a separate, slower UI layer); this doesn't depend on it.
+  const [justSaved, setJustSaved] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -49,7 +55,13 @@ export default function EditProfileForm({
       try {
         await updateProfile(formData);
         toast.success("Profile updated");
-        router.push("/profile");
+        // Hold on the "Saved" state for a moment before navigating away —
+        // a visible checkpoint the save genuinely completed, rather than
+        // jumping straight to /profile in the same instant the request
+        // resolves (which reads as "did that even save?" since there's
+        // nothing to actually look at in between).
+        setJustSaved(true);
+        setTimeout(() => router.push("/profile"), 600);
       } catch (err) {
         if (err instanceof Error && err.message === "Not authenticated") {
           router.push("/login?next=/profile/edit");
@@ -142,8 +154,8 @@ export default function EditProfileForm({
           <button type="button" onClick={() => router.back()} className={`flex-1 ${btn.secondary}`}>
             Cancel
           </button>
-          <button type="submit" disabled={isPending} className={`flex-1 ${btn.primary}`}>
-            {isPending ? "Saving..." : "Save changes"}
+          <button type="submit" disabled={isPending || justSaved} className={`flex-1 ${btn.primary}`}>
+            {justSaved ? "Saved ✓" : isPending ? "Saving..." : "Save changes"}
           </button>
         </div>
       </form>
