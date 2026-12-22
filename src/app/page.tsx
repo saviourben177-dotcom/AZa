@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, GraduationCap, Briefcase, Code2, Trophy, Search } from "lucide-react";
+import { ArrowRight, GraduationCap, Briefcase, Code2, Trophy, Search, Wallet } from "lucide-react";
 import { AppShell } from "@/components/aza/app-shell";
 import { IdeaCard } from "@/components/aza/idea-card";
 import { Empty } from "@/components/aza/kit";
@@ -20,10 +20,16 @@ import { hasSeenIntro } from "@/lib/intro/storage";
 import { mapDbOpportunityToPrototype, mapDbIdeaToPrototype } from "@/lib/aza/mappers";
 import { getGettingStartedState, type GettingStartedState } from "@/lib/aza/getting-started";
 
-// Fixed four categories shown on the homepage. If your /discover page
-// filters by different category values, update the `category` strings
-// below to match exactly what /discover expects.
+// Categories shown on the homepage. If your /discover page filters by
+// different category values, update the `category` strings below to match
+// exactly what /discover expects.
+//
+// Jobs is listed first deliberately: job_gig is by far the largest category
+// in the database (190 rows vs. a handful each for the others) and is the
+// category we most want users to find, so it gets the lead position rather
+// than being buried only in the full Discover grid.
 const CATEGORIES = [
+  { label: "Jobs", category: "job_gig", icon: Wallet },
   { label: "Scholarships", category: "scholarship", icon: GraduationCap },
   { label: "Internships", category: "internship", icon: Briefcase },
   { label: "Hackathons", category: "hackathon", icon: Code2 },
@@ -77,18 +83,48 @@ export default function HomePage() {
         // public_profiles is a view with no declared foreign key back to
         // ideas.user_id, so PostgREST can't resolve it as an embed — embedding
         // it (public_profiles(...)) fails the whole query. Fetch separately.
-        const [{ data: dbOpps }, { data: dbIdeas }] = await Promise.all([
+        //
+        // job_gig listings are fetched as their own guaranteed slice rather
+        // than left to the general query. Jobs are ongoing/rolling postings
+        // with no deadline (every job_gig row has deadline = null), so
+        // sorting the general query by deadline ascending pushes every job
+        // to the very end — with only a 20-row limit and several other
+        // categories that do have near-term deadlines, jobs (190 rows, the
+        // largest category by far) were getting squeezed out of the home
+        // feed almost entirely. Fetching them separately and merging
+        // guarantees jobs are always represented here regardless of how
+        // many deadline-bearing opportunities exist in other categories.
+        const [{ data: dbOppsGeneral }, { data: dbJobs }, { data: dbIdeas }] = await Promise.all([
           supabase
             .from("opportunities")
             .select("*")
+            .neq("category", "job_gig")
             .order("deadline", { ascending: true, nullsFirst: false })
-            .limit(20),
+            .limit(14),
+          supabase
+            .from("opportunities")
+            .select("*")
+            .eq("category", "job_gig")
+            .order("created_at", { ascending: false })
+            .limit(6),
           supabase
             .from("ideas")
             .select("*")
             .order("created_at", { ascending: false })
             .limit(6),
         ]);
+
+        // Interleave rather than append, so jobs show up throughout the
+        // "Latest opportunities" list instead of all landing at the end.
+        const general = dbOppsGeneral ?? [];
+        const jobs = dbJobs ?? [];
+        const dbOpps: any[] = [];
+        let gi = 0;
+        let ji = 0;
+        while (gi < general.length || ji < jobs.length) {
+          if (gi < general.length) dbOpps.push(general[gi++]);
+          if (ji < jobs.length) dbOpps.push(jobs[ji++]);
+        }
 
         const ideaIds = (dbIdeas ?? []).map((i: any) => i.id);
         const ideaAuthorIds = Array.from(new Set((dbIdeas ?? []).map((i: any) => i.user_id).filter(Boolean)));
@@ -129,8 +165,18 @@ export default function HomePage() {
         // were real.
         const mappedOpps = (dbOpps ?? []).map((o: any) => mapDbOpportunityToPrototype(o, savedOpportunityIds.has(o.id)));
         const closing = mappedOpps.filter((o: any) => o.daysLeft !== null && o.daysLeft <= 10);
+
+        // Jobs have no deadline (daysLeft is always null for them), so they
+        // can never qualify as "closing soon" on their own merits — that's
+        // correct, a rolling job posting genuinely isn't closing. But jobs
+        // are the category we most want seen, so guarantee at least a
+        // couple of job listings always appear in this section too, not
+        // only when there happen to be zero genuinely-closing opportunities.
+        const closingJobs = mappedOpps.filter((o: any) => o.category === "job_gig").slice(0, 2);
+        const closingNonJobs = closing.filter((o: any) => o.category !== "job_gig");
+        const mixedClosing = [...closingJobs, ...closingNonJobs];
         setOppList(mappedOpps);
-        setDisplayClosing(closing.length > 0 ? closing : mappedOpps.slice(0, 6));
+        setDisplayClosing(mixedClosing.length > 0 ? mixedClosing : mappedOpps.slice(0, 6));
 
         const mappedIdeas = (dbIdeas ?? []).map((i: any) =>
           mapDbIdeaToPrototype({
@@ -265,7 +311,7 @@ export default function HomePage() {
 
       <div className="mb-7">
         <h2 className="mb-3 text-lg font-display font-bold text-foreground">Browse by category</h2>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-2">
           {CATEGORIES.map(({ label, category, icon: Icon }) => (
             <Link
               key={category}
